@@ -5,13 +5,13 @@ const isLocalhost =
 
 export const BACKEND_SERVER_URL = isLocalhost
   ? "http://localhost:5000"
-  : import.meta?.env?.NEXT_PUBLIC_BACKEND_URL ||
+  : import.meta?.env?.BACKEND_COMMON_URL ||
     import.meta?.env?.VITE_BACKEND_URL ||
     "https://weeding-site-2v2w.onrender.com";
 
 export const API_BASE_URL = isLocalhost
   ? "http://localhost:5000/api"
-  : import.meta?.env?.NEXT_PUBLIC_API_BASE_URL ||
+  : import.meta?.env?.BACKEND_URL_BASIC_API ||
     import.meta?.env?.VITE_API_BASE_URL ||
     `${BACKEND_SERVER_URL}/api`;
 
