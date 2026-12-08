@@ -315,10 +315,14 @@ export default function GoogleSheetModal({
                       type="button"
                       onClick={handleGenerateLiveSheet}
                       disabled={isGeneratingSheet}
-                      className="w-full bg-gradient-to-r from-emerald-600 to-[#14362a] hover:from-emerald-500 hover:to-[#0f2922] text-white py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                      className="w-full bg-[#1E3A8A] hover:bg-[#172554] text-white py-3 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
                     >
-                      <Sparkles className={`w-4 h-4 text-[#84e030] ${isGeneratingSheet ? "animate-spin" : ""}`} />
-                      <span>{isGeneratingSheet ? "Creating Live Sheet on Google Drive..." : "✨ Generate Live Google Sheet via API Now"}</span>
+                      <Sparkles className={`w-4 h-4 text-rose-400 ${isGeneratingSheet ? "animate-spin" : ""}`} />
+                      <span>
+                        {isGeneratingSheet
+                          ? "Creating Live Sheet on Google Drive..."
+                          : "Generate Live Google Sheet via API"}
+                      </span>
                     </button>
 
                     <div className="flex items-center gap-2 text-[11px] text-slate-400 my-1 justify-center">
@@ -364,9 +368,9 @@ export default function GoogleSheetModal({
                       type="button"
                       onClick={handleSyncNow}
                       disabled={isSyncing}
-                      className="w-full bg-[#0f2922] hover:bg-[#163a30] text-white py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                      className="w-full bg-slate-900 hover:bg-[#1E3A8A] text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 text-[#84e030] ${isSyncing ? "animate-spin" : ""}`} />
+                      <RefreshCw className={`w-3.5 h-3.5 text-rose-400 ${isSyncing ? "animate-spin" : ""}`} />
                       <span>{isSyncing ? "Pulling..." : "Pull & Sync to DB"}</span>
                     </button>
                   </div>
@@ -465,7 +469,7 @@ export default function GoogleSheetModal({
                   value={customSheetUrl}
                   onChange={(e) => setCustomSheetUrl(e.target.value)}
                   placeholder="https://docs.google.com/spreadsheets/d/your-sheet-id/edit"
-                  className="w-full bg-[#f8fafc] border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#84e030] font-mono"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] font-mono"
                 />
               </div>
 

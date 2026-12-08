@@ -1,23 +1,18 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   X,
-  Calendar,
-  MapPin,
-  Plane,
   FileText,
-  CheckCircle2,
   MessageSquare,
   Phone,
-  User,
   PlaneLanding,
   PlaneTakeoff,
   Download,
   Eye,
   Heart,
   PhoneCall,
-  Sparkles,
-  Clock,
   Check,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
@@ -27,237 +22,263 @@ export default function GuestDetailsDrawer({
   isOpen,
   onClose,
   onEdit,
+  onDelete,
   onOpenCallLogs,
   onOpenQuickWhatsApp,
 }) {
   const { isViewOnly, canEditGuests, canUpdateCallLogs, canSendWhatsApp } = useAuth();
-  const [callLogs, setCallLogs] = useState([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logsState, setLogsState] = useState({ guestId: null, logs: [] });
 
   useEffect(() => {
-    if (isOpen && guest?.id) {
-      setLoadingLogs(true);
-      api.fetchGuestCallLogs(guest.id)
-        .then((res) => {
-          setCallLogs(res.data || []);
-        })
-        .catch(() => setCallLogs([]))
-        .finally(() => setLoadingLogs(false));
-    } else {
-      setCallLogs([]);
-    }
+    if (!isOpen || !guest?.id) return;
+    let active = true;
+    const targetId = guest.id;
+    api
+      .fetchGuestCallLogs(targetId)
+      .then((res) => {
+        if (active) setLogsState({ guestId: targetId, logs: res.data || [] });
+      })
+      .catch(() => {
+        if (active) setLogsState({ guestId: targetId, logs: [] });
+      });
+    return () => {
+      active = false;
+    };
   }, [isOpen, guest?.id]);
+
+  const loadingLogs = Boolean(isOpen && guest?.id && logsState.guestId !== guest.id);
+  const callLogs = guest?.id && logsState.guestId === guest.id ? logsState.logs : [];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !guest) return null;
 
   const isConfirmed = (guest.rsvp_status || "").toLowerCase() === "confirmed";
+  const isDeclined =
+    (guest.rsvp_status || "").toLowerCase() === "declined" ||
+    (guest.rsvp_status || "").toLowerCase().includes("regret");
   const isIdReceived = (guest.id_card_received || "").toLowerCase() === "yes";
   const isImage = guest.id_card_copy && guest.id_card_copy.startsWith("data:image");
-  const isPdf = guest.id_card_copy && (
-    guest.id_card_copy.includes(".pdf") ||
-    guest.id_card_copy.startsWith("data:application/pdf") ||
-    guest.id_card_copy.startsWith("data:application/x-pdf") ||
-    !isImage
-  );
+  const isPdf =
+    guest.id_card_copy &&
+    (guest.id_card_copy.includes(".pdf") ||
+      guest.id_card_copy.startsWith("data:application/pdf") ||
+      guest.id_card_copy.startsWith("data:application/x-pdf") ||
+      !isImage);
   const guestSide = (guest.side || "Groom").toLowerCase();
   const callCount = Number(guest.call_count) || 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/40 backdrop-blur-xs animate-fadeIn">
-      <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#dcfce7] text-[#15803d] flex items-center justify-center font-bold text-xs sm:text-sm shadow-xs shrink-0">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-xs animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white w-full max-w-lg h-full shadow-2xl border-l border-slate-200 flex flex-col animate-slideInRight"
+      >
+        {/* Drawer Header */}
+        <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between bg-slate-50/70 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200/70 text-[#1E3A8A] flex items-center justify-center font-bold text-sm shrink-0">
               {(guest.guest_name || "G").charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">{guest.guest_name}</h3>
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 shrink-0">#{guest.sr_no}</span>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 truncate">
+                  {guest.guest_name}
+                </h3>
+                <span className="text-[11px] font-semibold text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-md tabular-nums shrink-0">
+                  #{guest.sr_no}
+                </span>
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
-                  <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                  <a href={`tel:${guest.contact}`} className="hover:underline font-bold text-slate-700 font-mono truncate">
-                    {guest.contact || "No contact"}
-                  </a>
+                  <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                  {guest.contact ? (
+                    <a
+                      href={`tel:${guest.contact}`}
+                      className="hover:underline font-medium text-slate-700 font-mono truncate"
+                    >
+                      {guest.contact}
+                    </a>
+                  ) : (
+                    <span>No contact number</span>
+                  )}
                 </p>
                 {!isViewOnly && guest.contact && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (onOpenQuickWhatsApp) onOpenQuickWhatsApp(guest);
-                    }}
+                    onClick={() => onOpenQuickWhatsApp && onOpenQuickWhatsApp(guest)}
                     title="Send WhatsApp"
-                    className="text-[#25d366] hover:text-[#128c7e] transition-transform hover:scale-115 cursor-pointer shrink-0"
+                    aria-label="Send WhatsApp"
+                    className="text-[#25d366] hover:text-[#128c7e] p-0.5 rounded cursor-pointer shrink-0"
                   >
-                    <MessageSquare className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <MessageSquare className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white hover:bg-slate-200/70 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer border border-slate-200 shrink-0"
+            aria-label="Close guest details"
+            className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer border border-slate-200 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto text-xs">
-          {/* Status Badges Row */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Side Badge */}
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                Wedding Side
+        {/* Drawer Body */}
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 text-xs">
+          {/* Quick Status Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+              <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                Side
               </span>
-              {guestSide === "bride" ? (
-                <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-800 border border-rose-200 px-3 py-1 rounded-full text-xs font-bold">
-                  👰 Bride's Side
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 bg-sky-50 text-sky-800 border border-sky-200 px-3 py-1 rounded-full text-xs font-bold">
-                  🤵 Groom's Side
-                </span>
-              )}
+              <span
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                  guestSide === "bride" ? "text-rose-700" : "text-sky-700"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    guestSide === "bride" ? "bg-rose-500" : "bg-sky-500"
+                  }`}
+                />
+                {guestSide === "bride" ? "Bride's Side" : "Groom's Side"}
+              </span>
             </div>
 
-            {/* Relation Badge */}
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                Relation to {guestSide === "bride" ? "Bride" : "Groom"}
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+              <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                Relation
               </span>
               {guest.relation ? (
-                <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1 rounded-full text-xs font-bold shadow-2xs">
-                  <Heart className="w-3 h-3 text-rose-500 fill-rose-500/20 shrink-0" />
-                  <span>{guest.relation}</span>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 truncate">
+                  <Heart className="w-3 h-3 text-rose-500 shrink-0" />
+                  <span className="truncate">{guest.relation}</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-500 border border-slate-200 px-3 py-1 rounded-full text-xs font-medium">
-                  Not specified
-                </span>
+                <span className="text-xs text-slate-400">—</span>
               )}
             </div>
 
-            {/* RSVP Status */}
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                RSVP Status
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+              <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                RSVP
               </span>
-              {isConfirmed ? (
-                <span className="inline-flex items-center gap-1 bg-[#d7f7e2] text-[#15803d] px-3 py-1 rounded-full text-xs font-semibold">
-                  ✓ Confirmed
-                </span>
-              ) : (guest.rsvp_status || "").toLowerCase() === "declined" || (guest.rsvp_status || "").toLowerCase().includes("regret") ? (
-                <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-900 border border-rose-200 px-3 py-1 rounded-full text-xs font-semibold">
-                  ✕ Regrets (Not Coming)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 bg-[#fef3c7] text-[#b45309] px-3 py-1 rounded-full text-xs font-semibold">
-                  ⏳ {guest.rsvp_status || "Pending"}
-                </span>
-              )}
+              <span
+                className={`text-xs font-bold ${
+                  isConfirmed
+                    ? "text-emerald-700"
+                    : isDeclined
+                    ? "text-rose-600"
+                    : "text-amber-700"
+                }`}
+              >
+                {isConfirmed ? "Confirmed" : isDeclined ? "Regrets" : guest.rsvp_status || "Pending"}
+              </span>
             </div>
 
-            {/* ID Card Status */}
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                ID Card Status
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+              <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                ID Card
               </span>
-              {isIdReceived ? (
-                <span className="inline-flex items-center gap-1 bg-[#eaf9bb] text-[#4d7c0f] px-3 py-1 rounded-full text-xs font-semibold">
-                  ✓ Received
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-semibold">
-                  Pending (No)
-                </span>
-              )}
+              <span
+                className={`text-xs font-bold ${
+                  isIdReceived ? "text-indigo-700" : "text-slate-500"
+                }`}
+              >
+                {isIdReceived ? "Received" : "Pending"}
+              </span>
             </div>
           </div>
 
-          {/* Call Center Checkpoints & Responses (Visible to All Users & Clients) */}
-          <div className="bg-[#f4faf4] border border-[#c3eeb0] rounded-2xl p-4 space-y-3">
+          {/* Call Desk History */}
+          <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[#1c4d25] font-bold text-xs uppercase tracking-wider">
-                <PhoneCall className="w-4 h-4 text-[#16a34a]" />
-                <span>Call Center Checkpoints & Responses</span>
+              <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
+                <PhoneCall className="w-4 h-4 text-[#1E3A8A]" />
+                <span>Call Desk Responses</span>
               </div>
-              <span className="text-[10px] font-bold bg-[#0f2922] text-[#84e030] px-2.5 py-0.5 rounded-full shadow-2xs">
-                {callCount > 0 ? `✓ ${callCount} Call${callCount === 1 ? "" : "s"} Logged` : "0 Calls"}
+              <span className="text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                {callCount} {callCount === 1 ? "Call" : "Calls"}
               </span>
             </div>
 
-            {/* Checkpoint Pills */}
             {callCount > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap">
                 {Array.from({ length: Math.max(callCount, callLogs.length) }, (_, idx) => (
-                  <div
+                  <span
                     key={idx}
-                    className="inline-flex items-center gap-1.5 bg-emerald-100/90 border border-emerald-300 text-emerald-950 px-2.5 py-0.5 rounded-xl text-xs font-bold"
+                    className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 rounded-lg text-[11px] font-semibold"
                   >
-                    <div className="w-3.5 h-3.5 rounded-full bg-[#16a34a] text-white flex items-center justify-center text-[9px] shadow-2xs">
-                      ✓
-                    </div>
-                    <span>Call #{idx + 1}</span>
-                  </div>
+                    <Check className="w-3 h-3 text-emerald-600" />
+                    Call #{idx + 1}
+                  </span>
                 ))}
               </div>
             )}
 
-            {/* List of Calls & Outcomes / Responses */}
             {loadingLogs ? (
-              <div className="py-2 text-center text-xs text-slate-500 italic">
+              <div className="py-3 text-center text-xs text-slate-400">
                 Loading call responses...
               </div>
             ) : callLogs.length > 0 ? (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                 {callLogs.map((log, index) => {
                   const outcome = (log.call_outcome || "Connected").toLowerCase();
                   const isPositive = outcome.includes("confirm") || outcome.includes("connect");
-                  const isDeclined = outcome.includes("decline") || outcome.includes("regret");
+                  const isLogDeclined = outcome.includes("decline") || outcome.includes("regret");
 
                   return (
                     <div
                       key={log.id || index}
-                      className="bg-white border border-emerald-200 rounded-xl p-3 space-y-1.5 shadow-2xs"
+                      className="bg-white border border-slate-200/90 rounded-xl p-3 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-slate-900 text-xs">
+                          <span className="font-bold text-slate-900 text-xs">
                             Call #{log.call_number || index + 1}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                               isPositive
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : isDeclined
-                                ? "bg-rose-50 text-rose-800 border-rose-200"
-                                : "bg-amber-50 text-amber-800 border-amber-200"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : isLogDeclined
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
                             }`}
                           >
                             {log.call_outcome || "Connected"}
                           </span>
                         </div>
-
-                        <span className="text-[10px] text-slate-400 font-medium">
+                        <span className="text-[10px] text-slate-400">
                           {log.called_at ? new Date(log.called_at).toLocaleDateString() : ""}
                         </span>
                       </div>
 
-                      {/* Discussion / Response Notes */}
                       <p className="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100 whitespace-pre-line leading-relaxed">
                         {log.call_summary || "No notes recorded."}
                       </p>
 
-                      <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
-                        <span>Agent: <strong>{log.agent_name || "Sarah (Call Desk)"}</strong></span>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                        <span>
+                          Agent: <strong>{log.agent_name || "Call Desk"}</strong>
+                        </span>
                         {log.callback_date && (
-                          <span className="text-purple-700 font-semibold bg-purple-50 px-1.5 py-0.2 rounded border border-purple-100">
+                          <span className="text-violet-700 font-semibold bg-violet-50 px-1.5 py-0.5 rounded border border-violet-200">
                             Callback: {log.callback_date}
                           </span>
                         )}
@@ -267,151 +288,147 @@ export default function GuestDetailsDrawer({
                 })}
               </div>
             ) : guest.last_call_summary &&
-              guest.last_call_summary.trim().toLowerCase() !== (guest.guest_name || "").trim().toLowerCase() ? (
-              <div className="bg-white border border-emerald-200 p-2.5 rounded-xl text-slate-800 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                  Latest Call Summary:
+              guest.last_call_summary.trim().toLowerCase() !==
+                (guest.guest_name || "").trim().toLowerCase() ? (
+              <div className="bg-white border border-slate-200 p-3 rounded-xl space-y-1">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase block">
+                  Latest Call Summary
                 </span>
-                <p className="text-xs italic bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  "{guest.last_call_summary}"
-                </p>
+                <p className="text-xs text-slate-700">&ldquo;{guest.last_call_summary}&rdquo;</p>
               </div>
             ) : (
-              <div className="p-3 rounded-xl border bg-white border-slate-200 text-slate-400 text-xs text-center italic">
-                No calls or responses recorded yet for this guest.
+              <div className="p-3 rounded-xl border border-dashed border-slate-200 bg-white text-slate-400 text-xs text-center">
+                No call responses recorded yet.
               </div>
             )}
 
-            {/* View Full History or Open Call Desk Action Button */}
             <button
               type="button"
               onClick={() => {
                 onClose();
                 if (onOpenCallLogs) onOpenCallLogs(guest);
               }}
-              className="w-full bg-[#0f2922] hover:bg-[#163a30] text-white py-2 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs text-xs"
+              className="w-full bg-slate-900 hover:bg-[#1E3A8A] text-white py-2 rounded-xl font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-xs"
             >
-              <PhoneCall className="w-3.5 h-3.5 text-[#84e030]" />
+              <PhoneCall className="w-3.5 h-3.5 text-rose-400" />
               <span>
                 {canUpdateCallLogs
-                  ? "Open Call Center Log & Add Notes"
-                  : `View Full Call Log History (${callCount})`}
+                  ? "Open Call Log & Add Notes"
+                  : `View Call History (${callCount})`}
               </span>
             </button>
           </div>
 
-          {/* Arrival Logistics */}
-          <div className="bg-[#f2fcf5] border border-emerald-100 rounded-2xl p-4 space-y-2">
-            <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-              <PlaneLanding className="w-4 h-4 text-emerald-600" />
-              <span>Arrival Logistics</span>
+          {/* Travel Logistics Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Arrival */}
+            <div className="bg-emerald-50/40 border border-emerald-200/80 rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-xs">
+                <PlaneLanding className="w-4 h-4 text-emerald-600" />
+                <span>Arrival</span>
+              </div>
+              <div className="space-y-1.5 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Date &amp; Time</span>
+                  <span className="font-semibold text-slate-800">
+                    {guest.arrival_date || "Not set"}
+                    {guest.arrival_time ? ` · ${guest.arrival_time}` : ""}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Flight / Train</span>
+                  <span className="font-semibold text-emerald-700 font-mono">
+                    {guest.arrival_flight_train_no || "Not set"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Location</span>
+                  <span className="text-slate-600">
+                    {guest.arrival_location || "Not specified"}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-slate-700 pt-1">
-              <div>
-                <span className="text-[10px] text-slate-400 block">Date & Time</span>
-                <span className="font-semibold text-slate-800">
-                  {guest.arrival_date || "Not set"} {guest.arrival_time && `• ${guest.arrival_time}`}
-                </span>
+
+            {/* Departure */}
+            <div className="bg-violet-50/40 border border-violet-200/80 rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-violet-800 font-bold text-xs">
+                <PlaneTakeoff className="w-4 h-4 text-violet-600" />
+                <span>Departure</span>
               </div>
-              <div>
-                <span className="text-[10px] text-slate-400 block">Flight / Train No</span>
-                <span className="font-bold text-emerald-700">
-                  {guest.arrival_flight_train_no || "Not set"}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-[10px] text-slate-400 block">Arrival Location</span>
-                <span className="text-slate-600">
-                  {guest.arrival_location || "Not specified"}
-                </span>
+              <div className="space-y-1.5 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Date &amp; Time</span>
+                  <span className="font-semibold text-slate-800">
+                    {guest.departure_date || "Not set"}
+                    {guest.departure_time ? ` · ${guest.departure_time}` : ""}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Flight / Train</span>
+                  <span className="font-semibold text-violet-700 font-mono">
+                    {guest.departure_flight_train_no || "Not set"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Location</span>
+                  <span className="text-slate-600">
+                    {guest.departure_location || "Not specified"}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Departure Logistics */}
-          <div className="bg-[#f8f6ff] border border-purple-100 rounded-2xl p-4 space-y-2">
-            <div className="flex items-center gap-1.5 text-purple-800 font-bold text-xs uppercase tracking-wider">
-              <PlaneTakeoff className="w-4 h-4 text-purple-600" />
-              <span>Departure Logistics</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-slate-700 pt-1">
-              <div>
-                <span className="text-[10px] text-slate-400 block">Date & Time</span>
-                <span className="font-semibold text-slate-800">
-                  {guest.departure_date || "Not set"} {guest.departure_time && `• ${guest.departure_time}`}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 block">Flight / Train No</span>
-                <span className="font-bold text-purple-700">
-                  {guest.departure_flight_train_no || "Not set"}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-[10px] text-slate-400 block">Departure Location</span>
-                <span className="text-slate-600">
-                  {guest.departure_location || "Not specified"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Section: ID Card Copy */}
+          {/* ID Card Copy */}
           <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center gap-1.5 text-slate-800 font-bold text-xs uppercase tracking-wider">
-              <FileText className="w-4 h-4 text-emerald-600" />
-              <span>ID Card Copy / Document Record</span>
+            <div className="flex items-center gap-1.5 text-slate-800 font-bold text-xs">
+              <FileText className="w-4 h-4 text-indigo-600" />
+              <span>ID Document</span>
             </div>
             {guest.id_card_copy ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 overflow-hidden">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        {isImage
-                          ? "ID_Card_Photo_Scan.png"
-                          : guest.id_card_copy.startsWith("data:")
-                          ? "Government_ID_Document.pdf"
-                          : guest.id_card_copy}
-                      </p>
-                      <p className="text-[10px] text-emerald-600 font-medium">
-                        Attached & Verified Document
-                      </p>
-                    </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">
+                      {isImage
+                        ? "ID_Card_Photo.png"
+                        : guest.id_card_copy.startsWith("data:")
+                        ? "Government_ID_Document.pdf"
+                        : guest.id_card_copy}
+                    </p>
+                    <p className="text-[10px] text-emerald-600 font-medium">
+                      Attached &amp; Verified
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {guest.id_card_copy.startsWith("data:") && (
+                  {guest.id_card_copy.startsWith("data:") && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <a
                         href={guest.id_card_copy}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors"
-                        title="Open in new window"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                        <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
                       </a>
-                    )}
-                    {guest.id_card_copy.startsWith("data:") && (
                       <a
                         href={guest.id_card_copy}
-                        download={`${(guest.guest_name || "Guest").replace(/\s+/g, "_")}_ID_Card.${isPdf ? "pdf" : "png"}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
-                        title="Download file"
+                        download={`${(guest.guest_name || "Guest").replace(/\s+/g, "_")}_ID_Card.${
+                          isPdf ? "pdf" : "png"
+                        }`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>Download</span>
+                        <span>Save</span>
                       </a>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {isImage && (
-                  <div className="mt-2 rounded-xl overflow-hidden border border-slate-200 max-h-48 bg-slate-100 flex items-center justify-center">
+                  <div className="rounded-xl overflow-hidden border border-slate-200 max-h-48 bg-slate-50 flex items-center justify-center">
                     <img
                       src={guest.id_card_copy}
                       alt="ID Card Document"
@@ -421,71 +438,81 @@ export default function GuestDetailsDrawer({
                 )}
 
                 {isPdf && guest.id_card_copy.startsWith("data:") && (
-                  <div className="mt-2 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
                     <iframe
                       src={guest.id_card_copy}
                       title="ID Document PDF Preview"
-                      className="w-full h-56 border-0"
+                      className="w-full h-52 border-0"
                     />
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-slate-400 italic text-[11px]">
-                No ID card file attached for this guest.
-              </p>
+              <p className="text-slate-400 text-xs">No ID card document attached.</p>
             )}
           </div>
 
-          {/* Section: Special Request */}
-          <div className="bg-amber-50/70 border border-amber-200/70 rounded-2xl p-4 space-y-2">
-            <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs uppercase tracking-wider">
+          {/* Special Request */}
+          <div className="bg-amber-50/50 border border-amber-200/80 rounded-2xl p-4 space-y-2">
+            <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
               <MessageSquare className="w-4 h-4 text-amber-600" />
-              <span>Special Request & Dietary Notes</span>
+              <span>Special Requests &amp; Dietary Notes</span>
             </div>
             {guest.special_request ? (
-              <p className="text-slate-800 leading-relaxed bg-white/80 border border-amber-200/60 rounded-xl p-3">
+              <p className="text-slate-800 leading-relaxed bg-white border border-amber-200/60 rounded-xl p-3">
                 {guest.special_request}
               </p>
             ) : (
-              <p className="text-slate-400 italic text-[11px]">
+              <p className="text-slate-400 text-xs">
                 No special requests or dietary constraints specified.
               </p>
             )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 flex items-center justify-end gap-2.5 bg-slate-50/70 flex-wrap">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            Close
-          </button>
-          {canSendWhatsApp && guest.contact && (
-            <button
-              onClick={() => {
-                onClose();
-                if (onOpenQuickWhatsApp) onOpenQuickWhatsApp(guest);
-              }}
-              className="bg-[#25d366] hover:bg-[#20bd5a] text-slate-950 text-xs font-bold px-4 py-2 rounded-full flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer btn-interactive"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>WhatsApp Message</span>
-            </button>
-          )}
-          {canEditGuests && onEdit && (
-            <button
-              onClick={() => {
-                onClose();
-                onEdit(guest);
-              }}
-              className="bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-semibold px-4 py-2 rounded-full transition-colors cursor-pointer"
-            >
-              Edit Guest Logistics
-            </button>
-          )}
+        {/* Sticky Footer */}
+        <div className="px-6 py-3.5 border-t border-slate-200/80 flex items-center justify-between gap-2 bg-slate-50/70 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2">
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(guest)}
+                className="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {canSendWhatsApp && guest.contact && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (onOpenQuickWhatsApp) onOpenQuickWhatsApp(guest);
+                }}
+                className="bg-[#25d366] hover:bg-[#20bd5a] text-slate-950 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </button>
+            )}
+            {canEditGuests && onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(guest);
+                }}
+                className="bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Guest</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

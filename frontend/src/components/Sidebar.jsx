@@ -1,29 +1,25 @@
-import React, { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  LayoutTemplate,
-  Target,
+  LayoutGrid,
+  MapPin,
   Users,
   Home,
-  CheckCircle2,
   PhoneCall,
   MessageCircle,
   BarChart3,
   ChevronDown,
   ChevronsUpDown,
-  PlusCircle,
   Headphones,
+  MessageSquare,
   X,
-  ArrowRight,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Sidebar({
-  totalCount = 2,
-  totalWeddingsCount = 3,
+  totalCount = 0,
+  totalWeddingsCount = 0,
   activeTab = "weddings",
   setActiveTab,
-  onOpenAddModal,
-  onOpenAddWeddingModal,
   selectedWedding = null,
   weddings = [],
   onSelectWedding,
@@ -32,7 +28,6 @@ export default function Sidebar({
   onOpenChat,
   onOpenCallCenterModal,
   isCollapsed = false,
-  onToggleCollapse,
 }) {
   const {
     user,
@@ -40,30 +35,52 @@ export default function Sidebar({
     isCallCenter,
     isMarriageClient,
     isViewOnly,
-    canEditGuests,
+    canSendWhatsApp,
     setIsLoginModalOpen,
   } = useAuth();
+
   const isScopedCaller = isCallCenter && user?.wedding_id && user.wedding_id !== "all";
   const [isWorkspaceDropdownOpen, setIsWorkspaceDropdownOpen] = useState(false);
-  const [selectMarriageModalTab, setSelectMarriageModalTab] = useState(null);
+  const workspaceRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (workspaceRef.current && !workspaceRef.current.contains(e.target)) {
+        setIsWorkspaceDropdownOpen(false);
+      }
+    };
+    if (isWorkspaceDropdownOpen) {
+      document.addEventListener("mousedown", handleOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [isWorkspaceDropdownOpen]);
 
   const closeMobile = () => {
     if (setIsMobileNavOpen) setIsMobileNavOpen(false);
   };
 
-  const handleCommunicationClick = (tabKey) => {
-    if (selectedWedding && selectedWedding.id && selectedWedding.id !== "all") {
-      // Already in a particular marriage -> display that marriage data directly
-      setActiveTab(tabKey);
-      closeMobile();
-    } else if (weddings && weddings.length > 0) {
-      // Smoothly navigate directly to the celebration data on mobile & desktop
+  const navigateScopedTab = (tabKey) => {
+    if (!selectedWedding && weddings.length > 0 && tabKey !== "weddings" && tabKey !== "venues") {
       onSelectWedding(weddings[0], tabKey);
-      closeMobile();
     } else {
       setActiveTab(tabKey);
-      closeMobile();
     }
+    closeMobile();
+  };
+
+  const navItemClass = (isActive) => {
+    if (isCollapsed) {
+      return `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+        isActive
+          ? "bg-rose-50 text-rose-600 ring-1 ring-rose-200/80 shadow-2xs"
+          : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      }`;
+    }
+    return `w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs transition-all cursor-pointer ${
+      isActive
+        ? "bg-rose-50 text-rose-600 font-semibold ring-1 ring-rose-200/70"
+        : "text-slate-600 font-medium hover:bg-slate-100/80 hover:text-slate-900"
+    }`;
   };
 
   return (
@@ -71,41 +88,43 @@ export default function Sidebar({
       {/* Mobile Drawer Backdrop */}
       {isMobileNavOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden animate-fadeIn"
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs md:hidden animate-fadeIn"
           onClick={closeMobile}
         />
       )}
 
-      {/* Sidebar: Off-white Theme with Royal Blue & Coral Pink Accents */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 bg-[#FAF9F6] text-[#1E293B] flex flex-col justify-between border-r border-slate-200 shrink-0 transition-all duration-300 ease-in-out md:static md:translate-x-0 md:z-auto md:h-full md:min-h-0 overflow-y-auto no-scrollbar ${isCollapsed ? "p-3 md:w-20" : "p-4 sm:p-5 md:w-60 lg:w-64"
-          } ${isMobileNavOpen
+        className={`fixed inset-y-0 left-0 z-50 bg-white text-slate-800 flex flex-col justify-between border-r border-slate-200/90 shrink-0 transition-all duration-300 ease-in-out md:static md:translate-x-0 md:z-auto md:h-full md:min-h-0 overflow-y-auto no-scrollbar ${
+          isCollapsed ? "p-3 md:w-[72px]" : "p-4 md:w-60 lg:w-64"
+        } ${
+          isMobileNavOpen
             ? "w-72 max-w-[85vw] translate-x-0 shadow-2xl"
             : "-translate-x-full md:translate-x-0 shadow-none"
-          }`}
+        }`}
       >
-        <div className="space-y-4 sm:space-y-5">
-          {/* Mobile Drawer Header with Branding & Close Button */}
+        <div className="space-y-5">
+          {/* Mobile Drawer Header */}
           {isMobileNavOpen && (
-            <div className="md:hidden flex items-center justify-between pb-2.5 border-b border-slate-200">
-              <span className="text-base font-black tracking-wider text-[#1E3A8A] font-sans">
-                RSVP<span className="text-[#FF6574]">.CO</span>
+            <div className="md:hidden flex items-center justify-between pb-3 border-b border-slate-100">
+              <span className="text-base font-extrabold tracking-tight text-[#1E3A8A]">
+                RSVP<span className="text-rose-500">.CO</span>
               </span>
               <button
                 type="button"
                 onClick={closeMobile}
                 aria-label="Close navigation menu"
-                className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors active:scale-95 border border-slate-200"
+                className="w-8 h-8 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer transition-colors border border-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          {/* Current Workspace Dropdown Pill */}
-          <div className="relative">
+          {/* Workspace Selector */}
+          <div className="relative" ref={workspaceRef}>
             {isCollapsed ? (
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (!isMarriageClient && !isScopedCaller) {
                     setIsWorkspaceDropdownOpen(!isWorkspaceDropdownOpen);
@@ -113,50 +132,59 @@ export default function Sidebar({
                 }}
                 title={
                   selectedWedding
-                    ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name} (${totalCount} guests)`
-                    : `All Weddings (${totalWeddingsCount} active)`
+                    ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
+                    : `All Marriages (${totalWeddingsCount})`
                 }
-                className="w-10 h-10 mx-auto rounded-xl bg-white border border-slate-200 flex items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors shadow-2xs"
+                className="w-10 h-10 mx-auto rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center cursor-pointer hover:bg-slate-100 transition-colors"
               >
-                <Home className="w-4 h-4 text-[#FF6574]" />
-              </div>
+                <Home className="w-4 h-4 text-rose-500" />
+              </button>
             ) : (
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (!isMarriageClient && !isScopedCaller) {
                     setIsWorkspaceDropdownOpen(!isWorkspaceDropdownOpen);
                   }
                 }}
-                className={`bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between transition-all select-none shadow-2xs ${isMarriageClient || isScopedCaller
+                className={`w-full bg-slate-50/80 border border-slate-200/90 rounded-xl px-3 py-2.5 flex items-center justify-between transition-all text-left ${
+                  isMarriageClient || isScopedCaller
                     ? "cursor-default"
-                    : "cursor-pointer hover:bg-slate-50"
-                  }`}
+                    : "cursor-pointer hover:bg-slate-100/70 hover:border-slate-300"
+                }`}
               >
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <span className="w-2 h-2 rounded-full bg-[#FF6574] shrink-0" />
-                  <span className="text-xs font-bold text-[#1E293B] truncate">
-                    {selectedWedding
-                      ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
-                      : "All Weddings Hub"}
+                <div className="min-w-0 flex-1 pr-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block leading-none mb-1">
+                    Workspace
                   </span>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      {selectedWedding
+                        ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
+                        : "All Marriages Hub"}
+                    </span>
+                  </div>
                 </div>
                 {!isMarriageClient && !isScopedCaller && (
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${isWorkspaceDropdownOpen ? "rotate-180" : ""
-                      }`}
+                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+                      isWorkspaceDropdownOpen ? "rotate-180 text-slate-700" : ""
+                    }`}
                   />
                 )}
-              </div>
+              </button>
             )}
 
-            {/* Workspace Dropdown Menu */}
+            {/* Workspace Switcher Dropdown */}
             {!isMarriageClient && !isScopedCaller && isWorkspaceDropdownOpen && (
               <div
-                className={`absolute ${isCollapsed ? "left-full ml-3 top-0 w-64" : "top-full left-0 right-0 mt-2"
-                  } bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-30 space-y-1 animate-fadeIn text-[#1E293B]`}
+                className={`absolute ${
+                  isCollapsed ? "left-full ml-2.5 top-0 w-64" : "top-full left-0 right-0 mt-1.5"
+                } bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-30 space-y-0.5 animate-fadeInDown`}
               >
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
-                  Select Wedding Workspace
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2.5 py-1">
+                  Switch Wedding
                 </p>
 
                 <button
@@ -165,273 +193,259 @@ export default function Sidebar({
                     onSelectWedding(null);
                     setActiveTab("weddings");
                     setIsWorkspaceDropdownOpen(false);
+                    closeMobile();
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${!selectedWedding
-                      ? "bg-[#1E3A8A] text-white shadow-xs"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${
+                    !selectedWedding
+                      ? "bg-[#1E3A8A] text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
                 >
                   <span>All Marriage Cards</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-[#1E3A8A] text-white">
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                      !selectedWedding ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
                     {weddings.length}
                   </span>
                 </button>
 
-                {weddings.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectWedding(w);
-                      setActiveTab("directory");
-                      setIsWorkspaceDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${selectedWedding?.id === w.id
-                        ? "bg-[#1E3A8A] text-white shadow-xs"
-                        : "text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                      }`}
-                  >
-                    <span className="truncate">
-                      {w.groom_name} & {w.bride_name}
-                    </span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-[#1E3A8A] text-white">
-                      {w.total_guests || 0}
-                    </span>
-                  </button>
-                ))}
+                <div className="max-h-56 overflow-y-auto space-y-0.5 pt-0.5">
+                  {weddings.map((w) => {
+                    const isSelected = selectedWedding?.id === w.id;
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectWedding(w, "directory");
+                          setIsWorkspaceDropdownOpen(false);
+                          closeMobile();
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-[#1E3A8A] text-white font-semibold"
+                            : "text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="truncate pr-2">
+                          {w.groom_name} &amp; {w.bride_name}
+                        </span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${
+                            isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {w.total_guests || 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
 
-          {/* ================= EXACT CATEGORIES & ICONS FROM IMAGE ================= */}
-          <nav className="space-y-4 pt-1">
-            {/* 1. SETUP */}
+          {/* Primary Navigation */}
+          <nav className="space-y-5">
+            {/* Workspace Section */}
             <div className="space-y-1">
               {!isCollapsed && (
-                <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Setup
+                <p className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  Workspace
                 </p>
               )}
-              {/* Overview */}
+
+              {!isMarriageClient && !isScopedCaller && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectWedding(null);
+                    setActiveTab("weddings");
+                    closeMobile();
+                  }}
+                  title={isCollapsed ? "All Marriages" : undefined}
+                  className={navItemClass(activeTab === "weddings")}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <LayoutGrid className="w-4 h-4 shrink-0" />
+                    {!isCollapsed && <span className="truncate">All Marriages</span>}
+                  </div>
+                  {!isCollapsed && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">
+                      {totalWeddingsCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => {
-                  if (selectedWedding) {
-                    setActiveTab("directory");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  } else {
-                    setActiveTab("weddings");
-                  }
-                  closeMobile();
-                }}
-                title={isCollapsed ? "Overview" : undefined}
-                className={`flex items-center transition-all cursor-pointer ${isCollapsed
-                    ? `w-10 h-10 mx-auto rounded-xl justify-center ${activeTab === "weddings" || selectedWedding
-                      ? "bg-[#FF6574] text-white shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                    : `w-full gap-3 px-3 py-2 rounded-xl text-xs font-bold ${activeTab === "weddings" || (activeTab === "directory" && selectedWedding)
-                      ? "bg-[#FF6574] text-white shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                  }`}
+                onClick={() => navigateScopedTab("directory")}
+                title={isCollapsed ? `Guest Directory (${totalCount})` : undefined}
+                className={navItemClass(activeTab === "directory")}
               >
-                <LayoutTemplate className="w-4 h-4 shrink-0 stroke-[2.2]" />
-                {!isCollapsed && <span>Overview</span>}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Users className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && <span className="truncate">Guest Directory</span>}
+                </div>
+                {!isCollapsed && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">
+                    {totalCount}
+                  </span>
+                )}
               </button>
 
-              {/* Venues */}
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab("venues");
                   closeMobile();
                 }}
-                title={isCollapsed ? "Venues" : undefined}
-                className={`flex items-center transition-all cursor-pointer ${isCollapsed
-                    ? `w-10 h-10 mx-auto rounded-xl justify-center ${activeTab === "venues"
-                      ? "bg-[#FF6574] text-white shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                    : `w-full gap-3 px-3 py-2 rounded-xl text-xs font-semibold ${activeTab === "venues"
-                      ? "bg-[#FF6574] text-white shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                  }`}
+                title={isCollapsed ? "Venues Map" : undefined}
+                className={navItemClass(activeTab === "venues")}
               >
-                <Target className={`w-4 h-4 shrink-0 ${activeTab === "venues" ? "text-white" : "text-slate-400"}`} />
-                {!isCollapsed && <span>Venues</span>}
-              </button>
-            </div>
-
-            {/* 2. PEOPLE */}
-            <div className="space-y-1">
-              {!isCollapsed && (
-                <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  People
-                </p>
-              )}
-              {/* Guests */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!selectedWedding && weddings.length > 0) {
-                    onSelectWedding(weddings[0]);
-                  }
-                  setActiveTab("directory");
-                  const el = document.getElementById("guest-directory-table");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                  closeMobile();
-                }}
-                title={isCollapsed ? `Guests (${totalCount})` : undefined}
-                className={`flex items-center transition-all cursor-pointer ${isCollapsed
-                    ? "w-10 h-10 mx-auto rounded-xl justify-center text-slate-500 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    : "w-full justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                  }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Users className="w-4 h-4 shrink-0 text-slate-400" />
-                  {!isCollapsed && <span>Guests</span>}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <MapPin className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && <span className="truncate">Venues Map</span>}
                 </div>
-                {!isCollapsed && (
-                  <span className="text-[10px] font-black text-white bg-[#1E3A8A] px-2 py-0.5 rounded-full">
-                    {totalCount}
-                  </span>
-                )}
               </button>
             </div>
 
-            {/* 3. ANALYTICS */}
+            {/* Analytics & Outreach Section */}
             <div className="space-y-1">
               {!isCollapsed && (
-                <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Analytics
+                <p className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  Insights &amp; Desk
                 </p>
               )}
-              {/* Analytics */}
+
               <button
                 type="button"
-                onClick={() => {
-                  if (!selectedWedding && weddings.length > 0) {
-                    onSelectWedding(weddings[0]);
-                  }
-                  setActiveTab("analytics");
-                  closeMobile();
-                }}
-                title={isCollapsed ? "Analytics" : undefined}
-                className={`flex items-center transition-all cursor-pointer ${isCollapsed
-                    ? `w-10 h-10 mx-auto rounded-xl justify-center ${activeTab === "analytics"
-                      ? "bg-[#FF6574] text-white shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                    : `w-full gap-3 px-3 py-2 rounded-xl text-xs font-semibold ${activeTab === "analytics"
-                      ? "bg-[#FF6574] text-white font-bold shadow-md shadow-[#FF6574]/30"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-[#1E3A8A]"
-                    }`
-                  }`}
+                onClick={() => navigateScopedTab("analytics")}
+                title={isCollapsed ? "Travel & Analytics" : undefined}
+                className={navItemClass(activeTab === "analytics")}
               >
-                <BarChart3
-                  className={`w-4 h-4 shrink-0 ${activeTab === "analytics" ? "text-white" : "text-slate-400"}`}
-                />
-                {!isCollapsed && <span>Analytics</span>}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && <span className="truncate">Travel &amp; Analytics</span>}
+                </div>
               </button>
+
+              {!isMarriageClient && (
+                <button
+                  type="button"
+                  onClick={() => navigateScopedTab("call_logs")}
+                  title={isCollapsed ? "Call Desk Logs" : undefined}
+                  className={navItemClass(activeTab === "call_logs")}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <PhoneCall className="w-4 h-4 shrink-0" />
+                    {!isCollapsed && <span className="truncate">Call Desk Logs</span>}
+                  </div>
+                </button>
+              )}
+
+              {canSendWhatsApp && (
+                <button
+                  type="button"
+                  onClick={() => navigateScopedTab("whatsapp_overview")}
+                  title={isCollapsed ? "WhatsApp Outreach" : undefined}
+                  className={navItemClass(activeTab === "whatsapp_overview")}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    {!isCollapsed && <span className="truncate">WhatsApp Outreach</span>}
+                  </div>
+                </button>
+              )}
             </div>
+
+            {/* Quick Tools */}
+            {(isAdmin || isMarriageClient) && (
+              <div className="space-y-1">
+                {!isCollapsed && (
+                  <p className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                    Communication
+                  </p>
+                )}
+
+                {onOpenChat && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChat();
+                      closeMobile();
+                    }}
+                    title={isCollapsed ? "Concierge Chat" : undefined}
+                    className={navItemClass(false)}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <MessageSquare className="w-4 h-4 shrink-0" />
+                      {!isCollapsed && <span className="truncate">Concierge Chat</span>}
+                    </div>
+                  </button>
+                )}
+
+                {isAdmin && onOpenCallCenterModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenCallCenterModal();
+                      closeMobile();
+                    }}
+                    title={isCollapsed ? "Call Center Team" : undefined}
+                    className={navItemClass(false)}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Headphones className="w-4 h-4 shrink-0" />
+                      {!isCollapsed && <span className="truncate">Call Desk Team</span>}
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
           </nav>
         </div>
 
-        {/* Bottom User Profile */}
-        <div className="pt-3 border-t border-slate-200 mt-4">
-          <div
-            onClick={() => setIsLoginModalOpen(true)}
-            className={`flex items-center ${isCollapsed ? "justify-center" : "justify-between p-1.5"
-              } rounded-xl hover:bg-slate-100 transition-colors cursor-pointer`}
+        {/* Bottom User Profile Card */}
+        <div className="pt-3 border-t border-slate-100 mt-4">
+          <button
+            type="button"
+            disabled={isMarriageClient || isViewOnly}
+            onClick={() => {
+              if (!isMarriageClient && !isViewOnly) setIsLoginModalOpen(true);
+            }}
+            className={`w-full flex items-center ${
+              isCollapsed ? "justify-center p-1" : "justify-between p-2"
+            } rounded-xl transition-colors ${
+              isMarriageClient || isViewOnly
+                ? "cursor-default"
+                : "hover:bg-slate-100 cursor-pointer"
+            }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-[#1E3A8A] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
-                {user?.name?.charAt(0) || "A"}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#1E3A8A] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                {user?.name?.charAt(0)?.toUpperCase() || "A"}
               </div>
               {!isCollapsed && (
-                <div className="text-left leading-tight">
-                  <p className="text-xs font-bold text-slate-900 truncate max-w-[120px]">
+                <div className="text-left leading-tight min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 truncate max-w-[125px]">
                     {user?.name || "Account"}
                   </p>
-                  <p className="text-[10px] text-slate-500">
-                    {isAdmin ? "Super Admin" : isCallCenter ? "Caller" : "Client"}
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {isAdmin ? "Super Admin" : isCallCenter ? "Call Desk" : "Family View"}
                   </p>
                 </div>
               )}
             </div>
-            {!isCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-          </div>
+            {!isCollapsed && !isMarriageClient && !isViewOnly && (
+              <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            )}
+          </button>
         </div>
       </aside>
-
-      {/* ================= MODAL: SELECT MARRIAGE FIRST ================= */}
-      {selectMarriageModalTab && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-w-md w-full space-y-4 text-slate-800">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div>
-                <h3 className="text-base font-extrabold text-[#1E3A8A]">
-                  Select Marriage First
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Choose a marriage to open its{" "}
-                  <span className="font-bold text-[#FF6574]">
-                    {selectMarriageModalTab === "rsvp"
-                      ? "RSVP Analytics"
-                      : selectMarriageModalTab === "call_logs"
-                        ? "Call Desk Logs"
-                        : "WhatsApp Messages"}
-                  </span>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectMarriageModalTab(null)}
-                aria-label="Close marriage selection"
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition-colors border border-slate-200"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* List of Marriages */}
-            <div className="space-y-2 max-h-[60vh] overflow-y-auto no-scrollbar py-1">
-              {weddings.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-4">No marriages found.</p>
-              ) : (
-                weddings.map((w) => (
-                  <div
-                    key={w.id}
-                    onClick={() => {
-                      onSelectWedding(w, selectMarriageModalTab);
-                      setSelectMarriageModalTab(null);
-                      closeMobile();
-                    }}
-                    className="p-3 sm:p-3.5 rounded-2xl border border-slate-200 hover:border-[#1E3A8A] hover:bg-slate-50 cursor-pointer transition-all flex items-center justify-between group"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <h4 className="text-sm font-extrabold text-[#1E3A8A] group-hover:text-[#FF6574] truncate transition-colors">
-                        {w.groom_name} & {w.bride_name}
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-0.5 truncate">
-                        {w.wedding_date || "Upcoming"} {w.city ? `• ${w.city}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-bold text-white bg-[#1E3A8A] px-2.5 py-1 rounded-full">
-                        {w.total_guests || 0} Guests
-                      </span>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#FF6574] group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

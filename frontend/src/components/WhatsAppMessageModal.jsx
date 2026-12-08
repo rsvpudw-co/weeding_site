@@ -40,8 +40,25 @@ export default function WhatsAppMessageModal({
   wedding = null,
   initialGuest = null,
 }) {
-  const { user, isAdmin, isCallCenter } = useAuth();
   if (!isOpen) return null;
+  return (
+    <WhatsAppMessageModalContent
+      key={initialGuest?.id || wedding?.id || "all"}
+      onClose={onClose}
+      guests={guests}
+      wedding={wedding}
+      initialGuest={initialGuest}
+    />
+  );
+}
+
+function WhatsAppMessageModalContent({
+  onClose,
+  guests = [],
+  wedding = null,
+  initialGuest = null,
+}) {
+  useAuth();
 
   // ------------------- STATE -------------------
   // Target Mode: 'all' | 'single' | 'rsvp_pending' | 'rsvp_confirmed' | 'bride' | 'groom' | 'missing_travel'
@@ -81,13 +98,7 @@ export default function WhatsAppMessageModal({
     setTimeout(() => setToast(null), 3000);
   };
 
-  // Sync initial guest if opened directly for a specific person
-  useEffect(() => {
-    if (initialGuest) {
-      setTargetMode("single");
-      setSelectedGuestId(initialGuest.id);
-    }
-  }, [initialGuest]);
+  // Sync initial guest handled via key={initialGuest?.id || wedding?.id || "all"} on mount
 
   // Persist statuses to localStorage
   const updateStatus = (guestId, newStatus) => {
@@ -268,34 +279,34 @@ export default function WhatsAppMessageModal({
         {/* Toast */}
         {toast && (
           <div
-            className={`fixed top-4 right-4 sm:top-6 sm:right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold animate-fadeInUp ${
+            className={`fixed top-4 right-4 sm:top-6 sm:right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-fadeInUp ${
               toast.isError
-                ? "bg-rose-900 text-white"
-                : "bg-[#0f2922] text-[#84e030] border border-[#84e030]/40"
+                ? "bg-rose-600 text-white"
+                : "bg-slate-900 text-white border border-slate-800"
             }`}
           >
-            {toast.isError ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+            {toast.isError ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
             <span>{toast.text}</span>
           </div>
         )}
 
         {/* ================= MODAL HEADER ================= */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-[#f7fbf8] to-[#f2faf4]">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#25d366]/20 text-[#128c7e] flex items-center justify-center font-bold shadow-2xs shrink-0">
-              <MessageSquare className="w-5 h-5 text-[#16a34a]" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+              <MessageSquare className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+                <h2 className="text-base font-bold text-slate-900 tracking-tight">
                   WhatsApp Message Desk
                 </h2>
-                <span className="text-[10px] bg-[#84e030]/20 text-[#165a2b] font-extrabold px-2.5 py-0.5 rounded-full border border-[#84e030]/40">
+                <span className="text-[10px] bg-emerald-50 text-emerald-700 font-semibold px-2.5 py-0.5 rounded-full border border-emerald-200">
                   {wedding ? `${wedding.groom_name} & ${wedding.bride_name}` : "Wedding Directory"}
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Draft and dispatch personalized WhatsApp messages to guests in this marriage directory.
+                Draft and send personalized WhatsApp messages to guests.
               </p>
             </div>
           </div>
@@ -322,15 +333,15 @@ export default function WhatsAppMessageModal({
                 <select
                   value={targetMode}
                   onChange={(e) => setTargetMode(e.target.value)}
-                  className="w-full sm:w-auto bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 shadow-2xs focus:ring-2 focus:ring-emerald-500/30 cursor-pointer min-w-0 max-w-full"
+                  className="w-full sm:w-auto bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-2xs focus:ring-2 focus:ring-[#1E3A8A]/20 cursor-pointer min-w-0 max-w-full"
                 >
-                  <option value="all">👥 Send to All Guests ({processedGuests.length} Guests)</option>
-                  <option value="single">🎯 Send to a Particular Person</option>
-                  <option value="rsvp_pending">⏳ RSVP Pending Guests Only</option>
-                  <option value="rsvp_confirmed">✓ RSVP Confirmed Guests Only</option>
-                  <option value="bride">👰 Bride's Side Only</option>
-                  <option value="groom">🤵 Groom's Side Only</option>
-                  <option value="missing_travel">✈️ Missing Travel / Flight Details</option>
+                  <option value="all">All Guests ({processedGuests.length} Guests)</option>
+                  <option value="single">Specific Guest</option>
+                  <option value="rsvp_pending">RSVP Pending Guests Only</option>
+                  <option value="rsvp_confirmed">RSVP Confirmed Guests Only</option>
+                  <option value="bride">Bride&apos;s Side Only</option>
+                  <option value="groom">Groom&apos;s Side Only</option>
+                  <option value="missing_travel">Missing Travel / Flight Details</option>
                 </select>
 
                 {/* If "Particular Person" is selected -> render search & selection dropdown */}
@@ -380,9 +391,9 @@ export default function WhatsAppMessageModal({
                       key={tmpl.id}
                       type="button"
                       onClick={() => handleSelectTemplate(tmpl)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer shrink-0 border ${
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer shrink-0 border ${
                         selectedTemplateId === tmpl.id
-                          ? "bg-[#0f2922] text-[#84e030] border-[#0f2922] shadow-2xs"
+                          ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -434,7 +445,7 @@ export default function WhatsAppMessageModal({
                       key={token}
                       type="button"
                       onClick={() => handleInsertToken(token)}
-                      className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-[#edf9df] text-[#1c4d25] hover:bg-[#d8f5b8] border border-[#c3eeb0] transition-colors cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-colors cursor-pointer"
                     >
                       +{token}
                     </button>
@@ -592,7 +603,7 @@ export default function WhatsAppMessageModal({
                   <button
                     type="button"
                     onClick={handleSendNextPending}
-                    className="bg-[#0f2922] hover:bg-[#163a30] text-[#84e030] font-bold text-xs px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer btn-interactive"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer btn-interactive"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send Next Pending</span>

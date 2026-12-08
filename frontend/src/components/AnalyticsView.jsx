@@ -518,24 +518,26 @@ export default function AnalyticsView({
             <button
               type="button"
               onClick={() => setTimeRange("bride")}
-              className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
                 timeRange === "bride"
-                  ? "bg-rose-50 text-rose-800 shadow-2xs font-extrabold"
+                  ? "bg-rose-50 text-rose-700 shadow-2xs font-bold"
                   : "text-slate-500 hover:text-slate-900"
               }`}
             >
-              👰 Bride ({brideGuests.length})
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
+              <span>Bride ({brideGuests.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setTimeRange("groom")}
-              className={`px-3 py-1 rounded-xl transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
                 timeRange === "groom"
-                  ? "bg-sky-50 text-sky-800 shadow-2xs font-extrabold"
+                  ? "bg-sky-50 text-sky-700 shadow-2xs font-bold"
                   : "text-slate-500 hover:text-slate-900"
               }`}
             >
-              🤵 Groom ({groomGuests.length})
+              <span className="w-2 h-2 rounded-full bg-sky-500" />
+              <span>Groom ({groomGuests.length})</span>
             </button>
           </div>
         </div>
@@ -902,28 +904,27 @@ export default function AnalyticsView({
 
       {/* 4. ROW 3: FLIGHT MANIFEST WINDOW WIDGET + LOCATION INFLUX TABLE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* ================= LEFT: FLIGHT PASSENGER MANIFEST WINDOW WIDGET (7 cols) ================= */}
-        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
-          {/* Window Frame Title Bar with Toggle Buttons */}
+        {/* ================= LEFT: FLIGHT PASSENGER MANIFEST (7 cols) ================= */}
+        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
-              {/* Window Controls Visual */}
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-100 rounded-lg">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                flightLogisticsType === "arrival"
+                  ? "bg-emerald-50 text-emerald-600 border border-emerald-200/70"
+                  : "bg-violet-50 text-violet-600 border border-violet-200/70"
+              }`}>
+                {flightLogisticsType === "arrival" ? (
+                  <PlaneLanding className="w-4 h-4" />
+                ) : (
+                  <PlaneTakeoff className="w-4 h-4" />
+                )}
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  {flightLogisticsType === "arrival" ? (
-                    <PlaneLanding className="w-4 h-4 text-emerald-600" />
-                  ) : (
-                    <PlaneTakeoff className="w-4 h-4 text-purple-600" />
-                  )}
-                  <span>Flight Passenger Manifest Window</span>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Flight Passenger Manifest
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  Click button to switch between Arrival and Departure manifests
+                  Switch between arrival and departure manifests
                 </p>
               </div>
             </div>
@@ -1100,28 +1101,23 @@ export default function AnalyticsView({
           </div>
         </div>
 
-        {/* ================= RIGHT: GUESTS LOCATION WINDOW (5 cols) ================= */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
-          {/* Window Frame Title Bar with Toggle Buttons */}
+        {/* ================= RIGHT: GUESTS LOCATION (5 cols) ================= */}
+        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
-              {/* Window Controls Visual */}
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-100 rounded-lg">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                locationLogisticsType === "arrival"
+                  ? "bg-emerald-50 text-emerald-600 border border-emerald-200/70"
+                  : "bg-violet-50 text-violet-600 border border-violet-200/70"
+              }`}>
+                <MapPin className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  {locationLogisticsType === "arrival" ? (
-                    <PlaneLanding className="w-4 h-4 text-emerald-600" />
-                  ) : (
-                    <PlaneTakeoff className="w-4 h-4 text-purple-600" />
-                  )}
-                  <span>Guests Location</span>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Guests by Location
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  Click button to switch between Arrival and Departure locations
+                  Arrival and departure hubs
                 </p>
               </div>
             </div>
@@ -1305,10 +1301,10 @@ export default function AnalyticsView({
           {/* Peak Date Badge */}
           <div className="flex items-center gap-2">
             {dateInfluxData.peakPoint ? (
-              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 shadow-2xs flex items-center gap-1.5">
-                <span>🔥 Peak Arrival:</span>
-                <b className="text-[#FF6574]">{dateInfluxData.peakPoint.label}</b>
-                <span className="bg-[#FF6574] text-white text-[10px] font-black px-1.5 py-0.2 rounded-full">
+              <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 shadow-2xs flex items-center gap-1.5">
+                <span>Peak Arrival:</span>
+                <b className="text-rose-600">{dateInfluxData.peakPoint.label}</b>
+                <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
                   {dateInfluxData.peakPoint.count} Guests
                 </span>
               </span>
@@ -1477,8 +1473,8 @@ export default function AnalyticsView({
         {/* Footer Insight */}
         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
           <span className="flex items-center gap-1.5 font-medium">
-            <span>📅</span>
-            <span>Hover over points to see exact guest counts for each date</span>
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>Hover over points to inspect exact guest counts per date</span>
           </span>
           <span className="text-[11px] text-slate-400">
             Total {filteredGuests.length} Guests Analyzed

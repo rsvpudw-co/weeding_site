@@ -34,60 +34,7 @@ export default function CallDeskLogsView({
   const [outcomeFilter, setOutcomeFilter] = useState("all");
   const [attemptFilter, setAttemptFilter] = useState("all");
 
-  // If no wedding selected, prompt user to select a marriage first
-  if (!wedding) {
-    return (
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
-        <div className="flex items-center gap-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4 text-slate-700" />
-            </button>
-          )}
-          <div>
-            <h2 className="text-xl font-black text-slate-900">Select Marriage First</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Choose a marriage to view its call desk logs and records.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {weddings.length === 0 ? (
-            <div className="col-span-full p-8 text-center bg-white rounded-3xl border border-slate-200/80">
-              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
-            </div>
-          ) : (
-            weddings.map((w) => (
-              <div
-                key={w.id}
-                onClick={() => onSelectWedding && onSelectWedding(w, "call_logs")}
-                className="bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-[#7c3aed]/50 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-[#7c3aed] transition-colors">
-                    {w.groom_name} & {w.bride_name}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {w.wedding_date || "Upcoming"} {w.city ? `• ${w.city}` : ""}
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
-                  {w.total_guests || 0} Guests
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Filtered list strictly focused on call logs
+  // Filtered list strictly focused on call logs (hooks run before conditional render)
   const filteredList = useMemo(() => {
     return guests.filter((g) => {
       const q = searchQuery.toLowerCase().trim();
@@ -123,7 +70,6 @@ export default function CallDeskLogsView({
     });
   }, [guests, searchQuery, outcomeFilter, attemptFilter]);
 
-  // Overall Call Metrics
   const totalCallsAttempted = useMemo(
     () => guests.reduce((acc, g) => acc + (Number(g.call_count) || 0), 0),
     [guests]
@@ -156,6 +102,58 @@ export default function CallDeskLogsView({
       }).length,
     [guests]
   );
+
+  if (!wedding) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-slate-700" />
+            </button>
+          )}
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Select a Wedding</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Choose a marriage to view its call desk logs and records.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {weddings.length === 0 ? (
+            <div className="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200/80">
+              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
+            </div>
+          ) : (
+            weddings.map((w) => (
+              <div
+                key={w.id}
+                onClick={() => onSelectWedding && onSelectWedding(w, "call_logs")}
+                className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-rose-300 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
+              >
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-rose-600 transition-colors">
+                    {w.groom_name} &amp; {w.bride_name}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {w.wedding_date || "Upcoming"} {w.city ? `· ${w.city}` : ""}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                  {w.total_guests || 0} Guests
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-3 sm:p-5 md:p-8 space-y-4 sm:space-y-5 animate-fadeIn min-w-0 max-w-7xl mx-auto">
@@ -273,13 +271,13 @@ export default function CallDeskLogsView({
           <select
             value={outcomeFilter}
             onChange={(e) => setOutcomeFilter(e.target.value)}
-            className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#FF6574]/20 cursor-pointer"
+            className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/15 cursor-pointer"
           >
             <option value="all">All Outcomes</option>
-            <option value="connected">✓ Connected</option>
-            <option value="no_answer">✕ No Answer</option>
-            <option value="callback">📞 Callback</option>
-            <option value="not_called">⚪ Not Called</option>
+            <option value="connected">Connected</option>
+            <option value="no_answer">No Answer</option>
+            <option value="callback">Callback</option>
+            <option value="not_called">Not Called</option>
           </select>
 
           <select

@@ -68,19 +68,19 @@ export default class ErrorBoundary extends React.Component {
       const componentStack = this.state.errorInfo?.componentStack || "";
 
       return (
-        <div className="min-h-screen bg-[#14213D] flex items-center justify-center p-4">
-          <div className="bg-[#FAF7F2] rounded-3xl max-w-xl w-full border border-[#E5DAC8] shadow-2xl p-6 sm:p-8 space-y-5 animate-fadeIn">
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5 animate-fadeIn">
             {/* Header */}
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0 shadow-2xs">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-lg sm:text-xl font-bold text-[#14213D] tracking-tight">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                   Something Went Wrong
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  An error occurred while displaying this page. Full details were sent to your terminal.
+                  An unexpected error occurred while rendering this view.
                 </p>
               </div>
             </div>
@@ -129,18 +129,18 @@ export default class ErrorBoundary extends React.Component {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="px-4 py-2 rounded-xl border border-[#E5DAC8] text-slate-700 hover:bg-[#F4EDE0] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors btn-interactive"
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Home className="w-3.5 h-3.5 text-[#14213D]" />
-                <span>Go to Home / Weddings</span>
+                <Home className="w-3.5 h-3.5 text-slate-600" />
+                <span>Go to Home</span>
               </button>
 
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="px-4 py-2 rounded-xl bg-[#FF6B5B] hover:bg-[#E85545] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md shadow-[#FF6B5B]/20 transition-colors btn-interactive"
+                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors btn-interactive"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[#F4EDE0]" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Reload Page</span>
               </button>
             </div>
