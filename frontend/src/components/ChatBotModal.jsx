@@ -400,48 +400,50 @@ export default function ChatBotModal({
         className="bg-white rounded-3xl w-full max-w-xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col h-[90vh] max-h-[700px]"
       >
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#14213D] via-[#1c2d52] to-[#0b1324] text-[#F4EDE0] flex items-center justify-between border-b border-[#E5DAC8]/20 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#1E3A8A] via-[#1e3a8a] to-slate-900 text-white flex items-center justify-between border-b border-slate-200/20 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div
               ref={botIconRef}
-              className="w-10 h-10 rounded-2xl bg-[#FF6B5B] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0"
+              className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0"
             >
-              <Bot className="w-5 h-5 stroke-[2.4]" />
+              <Bot className="w-5 h-5 stroke-[2.2]" />
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm sm:text-base font-extrabold truncate">
+                <h3 className="text-sm sm:text-base font-bold truncate">
                   {isAdmin
                     ? `Chat with ${currentWedding.groom_name} & ${currentWedding.bride_name}`
-                    : "Wedding Desk & Admin Chat"}
+                    : "Wedding Desk & Concierge"}
                 </h3>
                 {/* Live Socket Status Badge */}
                 <div
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isSocketLive
-                    ? "bg-[#FF6B5B]/20 text-[#FF6B5B] border border-[#FF6B5B]/40"
-                    : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                    }`}
-                  title={isSocketLive ? "Live Socket.IO Connected (Instant)" : "Connecting to Live Stream..."}
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    isSocketLive
+                      ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                      : "bg-amber-500/20 text-amber-200 border border-amber-400/30"
+                  }`}
+                  title={isSocketLive ? "Live Socket.IO Connected" : "Connecting..."}
                 >
                   <span className="relative flex h-1.5 w-1.5">
                     {isSocketLive && (
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B5B] opacity-75"></span>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     )}
                     <span
-                      className={`relative inline-flex rounded-full h-1.5 w-1.5 ${isSocketLive ? "bg-[#FF6B5B]" : "bg-amber-400"
-                        }`}
+                      className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                        isSocketLive ? "bg-emerald-400" : "bg-amber-400"
+                      }`}
                     ></span>
                   </span>
                   <span>{isSocketLive ? "Live" : "Syncing"}</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-[#F4EDE0]/80 truncate">
+              <div className="flex items-center gap-2 text-[11px] text-blue-100/80 truncate">
                 <span>
                   {isAdmin
-                    ? "Direct communication channel with wedding client"
-                    : "Live chat with Super Admin Manish & Bot Concierge"}
+                    ? "Direct channel with wedding client"
+                    : "Live chat with Wedding Desk & Concierge"}
                 </span>
               </div>
             </div>
@@ -456,11 +458,11 @@ export default function ChatBotModal({
                   setActiveWeddingId(e.target.value);
                   loadMessages(e.target.value);
                 }}
-                className="text-[11px] font-bold bg-[#14213D] text-[#F4EDE0] border border-[#E5DAC8]/30 rounded-xl px-2 py-1 focus:outline-none cursor-pointer max-w-[130px] truncate"
+                className="text-[11px] font-semibold bg-slate-900/70 text-white border border-white/20 rounded-xl px-2 py-1 focus:outline-none cursor-pointer max-w-[130px] truncate"
               >
                 {weddings.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.groom_name} & {w.bride_name}
+                    {w.groom_name} &amp; {w.bride_name}
                   </option>
                 ))}
               </select>
@@ -564,29 +566,32 @@ export default function ChatBotModal({
                     </div>
                   ) : (
                     <div
-                      className={`max-w-[82%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${isMe
-                        ? "bg-[#14213D] text-[#F4EDE0] rounded-br-xs shadow-sm"
-                        : "bg-white text-slate-800 border border-slate-200/90 rounded-bl-xs"
-                        }`}
+                      className={`max-w-[82%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
+                        isMe
+                          ? "bg-[#1E3A8A] text-white rounded-br-xs shadow-sm"
+                          : "bg-white text-slate-800 border border-slate-200/90 rounded-bl-xs"
+                      }`}
                     >
                       <p className="whitespace-pre-line">{msg.message}</p>
 
                       <div
-                        className={`flex items-center justify-end gap-1 mt-1 text-[9.5px] ${isMe ? "text-[#F4EDE0]/70" : "text-slate-400"
-                          }`}
+                        className={`flex items-center justify-end gap-1 mt-1 text-[9.5px] ${
+                          isMe ? "text-blue-100/80" : "text-slate-400"
+                        }`}
                       >
                         <span>
                           {msg.created_at
                             ? new Date(msg.created_at).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
                             : ""}
                         </span>
                         {isMe && (
                           <CheckCheck
-                            className={`w-3 h-3 ${msg.is_read ? "text-[#FF6B5B]" : "text-[#F4EDE0]/40"
-                              }`}
+                            className={`w-3 h-3 ${
+                              msg.is_read ? "text-emerald-300" : "text-blue-200/50"
+                            }`}
                           />
                         )}
                       </div>
@@ -632,20 +637,20 @@ export default function ChatBotModal({
               onKeyDown={handleKeyDown}
               placeholder={
                 isAdmin
-                  ? "Reply to client as Super Admin Manish..."
-                  : "Type a message or inquiry for Admin Manish..."
+                  ? "Reply to client..."
+                  : "Type a message or inquiry for the Wedding Desk..."
               }
-              className="flex-1 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FF6B5B]/40 focus:border-[#FF6B5B] resize-none transition-colors"
+              className="flex-1 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] resize-none transition-colors"
             />
 
             <button
               type="button"
               disabled={!inputText.trim()}
               onClick={() => handleSendMessage()}
-              className="bg-[#FF6B5B] hover:bg-[#E85545] text-white p-2.5 rounded-2xl font-bold flex items-center justify-center disabled:opacity-40 cursor-pointer transition-all shadow-md shadow-[#FF6B5B]/20 shrink-0"
+              className="bg-rose-500 hover:bg-rose-600 text-white p-2.5 rounded-xl font-semibold flex items-center justify-center disabled:opacity-40 cursor-pointer transition-all shadow-sm shrink-0"
               title="Send Message (Enter)"
             >
-              <Send className="w-4 h-4 text-[#F4EDE0]" />
+              <Send className="w-4 h-4" />
             </button>
           </div>
         </div>

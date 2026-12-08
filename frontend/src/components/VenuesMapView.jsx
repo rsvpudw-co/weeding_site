@@ -582,9 +582,12 @@ export default function VenuesMapView({
                 <p className="text-xs font-extrabold text-slate-900 truncate">
                   {activeWedding.groom_name} & {activeWedding.bride_name}
                 </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  📍 {activeWedding.venue || "Venue specified in directory"} (
-                  {activeWedding.city || "India"})
+                <p className="text-[11px] text-slate-500 truncate flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                  <span className="truncate">
+                    {activeWedding.venue || "Venue specified in directory"} (
+                    {activeWedding.city || "India"})
+                  </span>
                 </p>
               </div>
               <button
@@ -725,7 +728,7 @@ export default function VenuesMapView({
             <div className="flex items-center gap-2 justify-start md:justify-end">
               <button
                 onClick={() => handleOpenGoogleMapsDirections(activeWedding)}
-                className="px-4 py-2.5 bg-[#FF6574] hover:bg-[#e05463] text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-sm"
+                className="px-4 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors cursor-pointer shadow-sm"
               >
                 <Navigation className="w-4 h-4 text-white" />
                 <span>Open Google Maps</span>

@@ -203,10 +203,10 @@ export default function WeddingCredentialsModal({
             <button
               type="button"
               onClick={handleTestLogin}
-              className="w-full bg-[#edf9df] hover:bg-[#dff5cb] border border-[#c3eeb0] text-[#1c4d25] py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs btn-interactive"
+              className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#16a34a]" />
-              <span>Login as this Marriage (Test View)</span>
+              <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Preview Family View</span>
             </button>
           </div>
         </div>

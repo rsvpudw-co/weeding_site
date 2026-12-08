@@ -37,7 +37,6 @@ import AdminPasswordModal from "../components/AdminPasswordModal";
 import GoogleSheetModal from "../components/GoogleSheetModal";
 import WhatsAppMessageModal from "../components/WhatsAppMessageModal";
 import AnalyticsView from "../components/AnalyticsView";
-import RsvpAnalyticsView from "../components/RsvpAnalyticsView";
 import CallDeskLogsView from "../components/CallDeskLogsView";
 import WhatsAppOverviewView from "../components/WhatsAppOverviewView";
 import VenuesMapView from "../components/VenuesMapView";
@@ -351,6 +350,35 @@ export default function Hero() {
     }
     return guests;
   }, [guests, selectedWedding]);
+
+  // Filter marriage cards on Hub view using the global search bar
+  const filteredWeddings = useMemo(() => {
+    if (activeTab !== "weddings" || !searchQuery.trim()) return visibleWeddings;
+    const q = searchQuery.toLowerCase().trim();
+    return visibleWeddings.filter(
+      (w) =>
+        (w.groom_name && w.groom_name.toLowerCase().includes(q)) ||
+        (w.bride_name && w.bride_name.toLowerCase().includes(q)) ||
+        (w.venue && w.venue.toLowerCase().includes(q)) ||
+        (w.city && w.city.toLowerCase().includes(q)) ||
+        (w.notes && w.notes.toLowerCase().includes(q))
+    );
+  }, [visibleWeddings, activeTab, searchQuery]);
+
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery("");
+    setSideFilter("All");
+    setRsvpFilter("All");
+    setIdCardFilter("All");
+    setCallAttemptsFilter("All");
+  }, []);
+
+  const handleQuickStatsFilter = useCallback((filters) => {
+    if (!filters) return;
+    if (filters.rsvp !== undefined) setRsvpFilter(filters.rsvp);
+    if (filters.idCard !== undefined) setIdCardFilter(filters.idCard);
+    if (filters.side !== undefined) setSideFilter(filters.side);
+  }, []);
 
   useEffect(() => {
     loadWeddings();
@@ -991,21 +1019,22 @@ export default function Hero() {
   );
 
   return (
-    <div className="h-screen max-h-screen w-full flex flex-col bg-[#FAF9F6] text-[#1E293B] font-sans antialiased selection:bg-[#FF6574]/30 selection:text-[#1E3A8A] overflow-hidden">
+    <div className="h-screen max-h-screen w-full flex flex-col bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-rose-500/20 selection:text-slate-900 overflow-hidden">
       {/* Toast Notification */}
       {toast && (
         <div
           ref={toastRef}
-          className={`fixed top-4 right-4 sm:top-5 sm:right-5 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold ${toast.type === "error"
-              ? "bg-rose-900 text-white"
-              : "bg-white text-[#1E293B] border border-[#FF6574]/50 shadow-2xl"
-            }`}
+          className={`fixed top-16 right-4 sm:right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold border ${
+            toast.type === "error"
+              ? "bg-rose-600 text-white border-rose-700"
+              : "bg-slate-900 text-white border-slate-800"
+          }`}
         >
           <span>{toast.message}</span>
         </div>
       )}
 
-      {/* TOP CHROME TAB BAR (Full-screen edge-to-edge navbar as in reference image) */}
+      {/* TOP CHROME TAB BAR */}
       <ChromeTabBar
         tabs={chromeTabsList}
         activeTabId={activeTabId}
@@ -1015,112 +1044,103 @@ export default function Hero() {
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={toggleSidebar}
         unopenedWeddings={unopenedWeddings}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        onOpenAddGuestModal={handleOpenAddGuestModal}
         onOpenMobileNav={() => setIsMobileNavOpen(true)}
       />
 
       {/* Full Page Body: Sidebar on Left + Main Content on Right */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-        {/* Left Sidebar (Desktop Static + Mobile Slide-Out Drawer) */}
-        <Sidebar
-          totalCount={
-            selectedWedding
-              ? stats.totalRegistered ?? displayedGuests.length
-              : totalGlobalGuests
-          }
-          totalWeddingsCount={visibleWeddings.length}
-          activeTab={activeTab}
-          setActiveTab={(tab) => {
-            setActiveTab(tab);
-            setIsMobileNavOpen(false);
-          }}
-          onOpenAddModal={() => {
-            setIsMobileNavOpen(false);
-            handleOpenAddGuestModal();
-          }}
-          onOpenAddWeddingModal={() => {
-            setIsMobileNavOpen(false);
-            handleOpenAddWeddingModal();
-          }}
-          selectedWedding={selectedWedding}
-          weddings={visibleWeddings}
-          onSelectWedding={(w, targetTab) => {
-            setIsMobileNavOpen(false);
-            handleSelectWedding(w, targetTab);
-          }}
-          isMobileNavOpen={isMobileNavOpen}
-          setIsMobileNavOpen={setIsMobileNavOpen}
-          onOpenChat={() => setIsChatModalOpen(true)}
-          onOpenCallCenterModal={() => setIsCallCenterModalOpen(true)}
-          isCollapsed={isSidebarCollapsed}
-          onToggleCollapse={toggleSidebar}
-        />
-
-        {/* Right Main Content */}
-        <main ref={mainViewRef} className="flex-1 flex flex-col bg-[#FAF9F6] overflow-y-auto min-w-0 scroll-smooth">
-          {/* Top Header Bar */}
-          <Header
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            onOpenAddModal={handleOpenAddGuestModal}
+          {/* Left Sidebar (Desktop Static + Mobile Slide-Out Drawer) */}
+          <Sidebar
+            totalCount={
+              selectedWedding
+                ? stats.totalRegistered ?? displayedGuests.length
+                : totalGlobalGuests
+            }
+            totalWeddingsCount={visibleWeddings.length}
+            activeTab={activeTab}
+            setActiveTab={(tab) => {
+              setPreviousTab(activeTab);
+              setActiveTab(tab);
+              setIsMobileNavOpen(false);
+            }}
             selectedWedding={selectedWedding}
             weddings={visibleWeddings}
-            onOpenMobileNav={() => setIsMobileNavOpen(true)}
+            onSelectWedding={(w, targetTab) => {
+              setIsMobileNavOpen(false);
+              handleSelectWedding(w, targetTab);
+            }}
+            isMobileNavOpen={isMobileNavOpen}
+            setIsMobileNavOpen={setIsMobileNavOpen}
+            onOpenChat={() => setIsChatModalOpen(true)}
             onOpenCallCenterModal={() => setIsCallCenterModalOpen(true)}
+            isCollapsed={isSidebarCollapsed}
           />
 
-          {/* Banner 1: Call Center Active Notice */}
+          {/* Right Main Content */}
+          <main ref={mainViewRef} className="flex-1 flex flex-col bg-[#F8FAFC] overflow-y-auto min-w-0 scroll-smooth">
+            {/* Top Header Bar */}
+            <Header
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              onOpenAddModal={handleOpenAddGuestModal}
+              onOpenAddWeddingModal={handleOpenAddWeddingModal}
+              activeTab={activeTab}
+              selectedWedding={selectedWedding}
+              weddings={visibleWeddings}
+              onOpenCallCenterModal={() => setIsCallCenterModalOpen(true)}
+            />
+
+          {/* Call Center Active Notice */}
           {isCallCenter && (
-            <div className="bg-[#1E3A8A] border-b border-[#2563EB]/40 px-6 py-2.5 flex items-center justify-between text-xs text-white animate-fadeIn shadow-inner">
-              <div className="flex items-center gap-2 font-semibold">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6574] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF6574]"></span>
+            <div className="bg-[#1E3A8A] border-b border-blue-800/40 px-4 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs text-white animate-fadeIn">
+              <div className="flex items-center gap-2 font-medium min-w-0">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-400"></span>
                 </span>
-                <Headphones className="w-4 h-4 text-[#FF6574]" />
-                <span>
-                  Call Center Telecaller Desk
+                <Headphones className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span className="truncate">
+                  Call Center Desk
                   {user?.wedding_id && user.wedding_id !== "all"
-                    ? ` • Assigned: ${user.assigned_wedding_name || (selectedWedding ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}` : user.wedding_id)}`
-                    : " • Global Desk (All Marriages)"}
-                  {" • Call Logging & WhatsApp Enabled"}
+                    ? ` · Assigned: ${user.assigned_wedding_name || (selectedWedding ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}` : user.wedding_id)}`
+                    : " · Global Desk (All Marriages)"}
                 </span>
               </div>
-              <span className="text-[10px] font-extrabold bg-[#FF6574] text-white px-2.5 py-0.5 rounded-full shadow-xs">
-                {user?.wedding_id && user.wedding_id !== "all" ? "Assigned Marriage" : "Global Call Desk"}
+              <span className="text-[10px] font-semibold bg-white/15 text-white px-2.5 py-0.5 rounded-full shrink-0">
+                {user?.wedding_id && user.wedding_id !== "all" ? "Assigned Marriage" : "Global Desk"}
               </span>
             </div>
           )}
 
           {/* ================= VIEW 1: MARRIAGE CARDS HUB (ALL WEDDINGS) ================= */}
           {!isMarriageClient && activeTab === "weddings" && (
-            <div className="p-3.5 sm:p-5 md:p-7 space-y-4 sm:space-y-5 flex-1 animate-fadeIn">
-              {/* Header Title & Action (Matches Reference Image 1) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 sm:p-6 lg:p-8 space-y-6 flex-1 animate-fadeIn max-w-[1440px] w-full mx-auto">
+              {/* Hub Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                     {isCallCenter && user?.wedding_id && user.wedding_id !== "all"
                       ? "Assigned Marriage Desk"
                       : "Marriage Cards"}
                   </h1>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
                     {isCallCenter && user?.wedding_id && user.wedding_id !== "all"
-                      ? `Workspace assigned strictly to ${user.assigned_wedding_name ||
-                      (selectedWedding
-                        ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
-                        : "your assigned wedding")
-                      }. Only this wedding's guests and logs are displayed.`
-                      : "Select a wedding to manage its guest directory, view client login credentials, and manage call center logs."}
+                      ? `Workspace assigned to ${
+                          user.assigned_wedding_name ||
+                          (selectedWedding
+                            ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
+                            : "your assigned wedding")
+                        }.`
+                      : `Manage ${visibleWeddings.length} wedding events, ${totalGlobalGuests} guests, and ${totalGlobalConfirmed} confirmed RSVPs.`}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {isAdmin && (
                     <button
+                      type="button"
                       onClick={() => setIsCallCenterModalOpen(true)}
-                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-full flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs btn-interactive"
+                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
                       title="Manage Call Center User IDs and Marriage Allocations"
                     >
                       <Headphones className="w-3.5 h-3.5 text-amber-500" />
@@ -1129,19 +1149,20 @@ export default function Hero() {
                   )}
                   {isAdmin && (
                     <button
+                      type="button"
                       onClick={handleOpenAddWeddingModal}
-                      className="bg-[#FF6574] hover:bg-[#e05463] active:scale-98 text-white text-xs font-bold px-4 py-2 rounded-full flex items-center gap-1.5 cursor-pointer transition-all self-start sm:self-auto shadow-sm btn-interactive"
+                      className="bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-all self-start sm:self-auto shadow-sm shadow-rose-500/20 btn-interactive"
                     >
-                      <PlusCircle className="w-3.5 h-3.5 text-white" />
-                      <span>+ New Wedding</span>
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>New Wedding</span>
                     </button>
                   )}
                 </div>
               </div>
 
               {/* Marriage Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
-                {visibleWeddings.map((wedding) => (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredWeddings.map((wedding) => (
                   <WeddingCard
                     key={wedding.id}
                     wedding={wedding}
@@ -1162,32 +1183,46 @@ export default function Hero() {
                   />
                 ))}
 
-                {visibleWeddings.length === 0 && (
-                  <div className="col-span-full bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-rose-50 text-[#FF6574] flex items-center justify-center mx-auto">
+                {filteredWeddings.length === 0 && (
+                  <div className="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
                       <Heart className="w-6 h-6" />
                     </div>
-                    <h3 className="text-base font-bold text-slate-800">No Marriages Displayed</h3>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {searchQuery.trim() ? "No Matching Weddings" : "No Marriages Available"}
+                    </h3>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      No wedding events currently available. Click below to refresh or create a new wedding card.
+                      {searchQuery.trim()
+                        ? `No wedding cards matched "${searchQuery}". Try clearing your search.`
+                        : "No wedding events currently available. Refresh or create a new wedding card."}
                     </p>
                     <div className="flex items-center justify-center gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={loadWeddings}
-                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Refresh Marriages</span>
-                      </button>
+                      {searchQuery.trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                        >
+                          Clear Search
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={loadWeddings}
+                          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Refresh</span>
+                        </button>
+                      )}
                       {isAdmin && (
                         <button
                           type="button"
                           onClick={handleOpenAddWeddingModal}
-                          className="px-4 py-2 bg-[#FF6574] hover:bg-[#e05463] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <PlusCircle className="w-3.5 h-3.5 text-white" />
-                          <span>+ New Wedding</span>
+                          <PlusCircle className="w-3.5 h-3.5" />
+                          <span>New Wedding</span>
                         </button>
                       )}
                     </div>
@@ -1199,135 +1234,123 @@ export default function Hero() {
 
           {/* ================= VIEW 2: GUEST DIRECTORY & CALL DESK ================= */}
           {activeTab === "directory" && (
-            <div className="p-3 sm:p-6 md:p-8 space-y-3.5 sm:space-y-4 flex-1 animate-fadeIn min-w-0">
-              {/* Luxury Wedding Hero Banner & Executive Summary Cards (Reference Design) */}
+            <div className="p-4 sm:p-6 lg:p-8 space-y-5 flex-1 animate-fadeIn min-w-0 max-w-[1440px] w-full mx-auto">
+              {/* Sleek Editorial Wedding Hero Banner */}
               {selectedWedding && (
                 <WeddingHeroBanner
                   wedding={selectedWedding}
                   stats={stats}
                   displayedGuests={displayedGuests}
-                  onScrollToTable={() => {
-                    const el = document.getElementById("guest-directory-table");
-                    if (el) el.scrollIntoView({ behavior: "smooth" });
-                  }}
                   onOpenAnalytics={() => {
                     setPreviousTab(activeTab);
                     setActiveTab("analytics");
                   }}
-                  onOpenGoogleSheet={() => setGoogleSheetModalWedding(selectedWedding)}
                   onUpdateCoverImage={!isMarriageClient && !isViewOnly ? handleUpdateWeddingCover : null}
-                  onOpenCallDesk={() => {
-                    setPreviousTab(activeTab);
-                    setActiveTab("call_logs");
-                  }}
-                  onOpenWhatsApp={() => {
-                    setPreviousTab(activeTab);
-                    setActiveTab("whatsapp_overview");
-                  }}
                 />
               )}
 
-              {/* Guest Directory Controls & Table */}
+              {/* Guest Directory Section */}
               <div id="guest-directory-table" className="space-y-4">
-                {/* Back to All Weddings Bar & Wedding Info */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
                     {!isMarriageClient && (!isCallCenter || !user?.wedding_id || user.wedding_id === "all") ? (
                       <button
                         type="button"
                         onClick={() => handleSelectWedding(null)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#FF6574] mb-1 cursor-pointer transition-all hover:-translate-x-1"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-rose-600 mb-1 cursor-pointer transition-colors group"
                       >
-                        <ArrowLeft className="w-3.5 h-3.5 text-[#FF6574]" />
-                        <span>← All Weddings</span>
+                        <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+                        <span>All Weddings</span>
                       </button>
                     ) : isCallCenter && user?.wedding_id && user.wedding_id !== "all" ? (
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1">
-                        <span className="w-2 h-2 rounded-full bg-[#FF6574]" />
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mb-1">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
                         <span>Assigned Marriage Workspace</span>
                       </div>
                     ) : null}
 
-                    <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                      <span className="truncate">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">
                         {selectedWedding
                           ? `${selectedWedding.groom_name} & ${selectedWedding.bride_name}`
                           : "Guest Directory"}
-                      </span>
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs shrink-0">
+                      </h1>
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 tabular-nums">
                         {stats?.totalRegistered !== undefined
                           ? `${stats.totalRegistered} Guests`
                           : selectedWedding?.total_guests !== undefined
-                            ? `${selectedWedding.total_guests} Guests`
-                            : `${displayedGuests.length} Guests`}
+                          ? `${selectedWedding.total_guests} Guests`
+                          : `${displayedGuests.length} Guests`}
                       </span>
                       {isMarriageClient && (
-                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                          View Only
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                          Read Only
                         </span>
                       )}
-                    </h1>
-                    <p className="text-xs text-slate-600 mt-0.5 truncate">
-                      {selectedWedding?.wedding_date && `${selectedWedding.wedding_date} • `}
-                      {selectedWedding?.venue || selectedWedding?.city || "Venue"}
-                    </p>
+                    </div>
                   </div>
 
-                  {/* Top Actions */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  {/* Toolbar Actions */}
+                  <div className="flex items-center gap-2 flex-wrap">
                     {!isMarriageClient && !isViewOnly && (
                       <button
+                        type="button"
                         onClick={() =>
                           setGoogleSheetModalWedding(
                             selectedWedding || (weddings && weddings[0])
                           )
                         }
-                        className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs font-bold px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer shadow-2xs btn-interactive"
+                        className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
                         title="Live Google Sheet Two-Way Sync Settings"
                       >
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-[#FF6574]" />
-                        <span>Google Sheet Sync</span>
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Google Sheet</span>
                       </button>
                     )}
 
                     {canSendWhatsApp && (
                       <button
+                        type="button"
                         onClick={() => {
                           setWhatsAppModalInitialGuest(null);
                           setIsWhatsAppModalOpen(true);
                         }}
-                        className="bg-[#25d366]/15 hover:bg-[#25d366]/25 border border-[#25d366]/40 text-[#128c7e] text-[11px] sm:text-xs font-bold px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer shadow-2xs btn-interactive"
-                        title="Open WhatsApp Message Desk for this Marriage"
+                        className="bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-slate-700 hover:text-emerald-800 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        title="Open WhatsApp Message Desk"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-[#25d366]" />
-                        <span>WhatsApp Messages</span>
+                        <span>WhatsApp</span>
                       </button>
                     )}
 
                     <button
+                      type="button"
                       onClick={handleExportCsv}
                       disabled={isExporting}
-                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs font-bold px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer shadow-2xs btn-interactive"
+                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors disabled:opacity-50"
                     >
                       <Download className="w-3.5 h-3.5 text-slate-500" />
                       <span>Export CSV</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={handleSyncData}
                       disabled={isSyncing}
-                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full flex items-center gap-1 cursor-pointer shadow-2xs btn-interactive"
+                      className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold p-2 rounded-xl flex items-center justify-center cursor-pointer shadow-2xs transition-colors disabled:opacity-50"
                       title="Refresh data"
+                      aria-label="Refresh guest data"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isSyncing ? "animate-spin" : ""}`} />
                     </button>
 
-                    {!isViewOnly && (
+                    {!isViewOnly && canEditGuests && (
                       <button
+                        type="button"
                         onClick={handleOpenAddGuestModal}
-                        className="bg-[#FF6574] hover:bg-[#e05463] active:scale-98 text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer shadow-sm btn-interactive"
+                        className="bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm shadow-rose-500/20 btn-interactive"
                       >
-                        <Plus className="w-3.5 h-3.5 text-white" />
+                        <Plus className="w-3.5 h-3.5" />
                         <span>Add Guest</span>
                       </button>
                     )}
@@ -1335,12 +1358,16 @@ export default function Hero() {
                 </div>
 
                 {/* Metric Summary Cards */}
-                <StatsCards stats={stats} />
+                <StatsCards
+                  stats={stats}
+                  activeRsvpFilter={rsvpFilter}
+                  activeIdCardFilter={idCardFilter}
+                  onQuickFilter={handleQuickStatsFilter}
+                />
 
-                {/* Filter and Search Bar */}
+                {/* Filter Bar */}
                 <FilterBar
                   searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
                   sideFilter={sideFilter}
                   setSideFilter={setSideFilter}
                   rsvpFilter={rsvpFilter}
@@ -1349,8 +1376,9 @@ export default function Hero() {
                   setIdCardFilter={setIdCardFilter}
                   callAttemptsFilter={callAttemptsFilter}
                   setCallAttemptsFilter={setCallAttemptsFilter}
+                  onResetFilters={handleResetFilters}
+                  resultCount={displayedGuests.length}
                 />
-
                 {/* Guest Directory Table */}
                 <GuestTable
                   guests={displayedGuests}
@@ -1372,12 +1400,12 @@ export default function Hero() {
             </div>
           )}
 
-          {/* ================= VIEW 3: UNIFIED ANALYTICS (PIE CHART, BUBBLE GRAPH, FLIGHT MANIFEST, LOGISTICS) ================= */}
-          {(activeTab === "analytics" || activeTab === "rsvp" || activeTab === "call_logs" || activeTab === "whatsapp") && (
+          {/* ================= VIEW 3: TRAVEL & UNIFIED ANALYTICS ================= */}
+          {activeTab === "analytics" && (
             <AnalyticsView
               guests={displayedGuests}
               wedding={selectedWedding || (weddings && weddings[0])}
-              weddings={weddings}
+              weddings={visibleWeddings}
               onSelectWedding={handleSelectWedding}
               isAdmin={isAdmin}
               isMarriageClient={isMarriageClient}
@@ -1385,7 +1413,34 @@ export default function Hero() {
             />
           )}
 
-          {/* ================= VIEW 7: VENUES OPENFREEMAP (ROLE-BASED LOCATIONS) ================= */}
+          {/* ================= VIEW 4: CALL DESK LOGS ================= */}
+          {activeTab === "call_logs" && (
+            <CallDeskLogsView
+              guests={displayedGuests}
+              wedding={selectedWedding || (weddings && weddings[0])}
+              weddings={visibleWeddings}
+              onSelectWedding={handleSelectWedding}
+              onOpenCallLogModal={handleOpenCallLogs}
+              onBack={() => setActiveTab(previousTab || (selectedWedding ? "directory" : "weddings"))}
+            />
+          )}
+
+          {/* ================= VIEW 6: WHATSAPP OUTREACH OVERVIEW ================= */}
+          {activeTab === "whatsapp_overview" && (
+            <WhatsAppOverviewView
+              guests={displayedGuests}
+              wedding={selectedWedding || (weddings && weddings[0])}
+              weddings={visibleWeddings}
+              onSelectWedding={handleSelectWedding}
+              onOpenWhatsAppModal={(guest) => {
+                setWhatsAppModalInitialGuest(guest || null);
+                setIsWhatsAppModalOpen(true);
+              }}
+              onBack={() => setActiveTab(previousTab || (selectedWedding ? "directory" : "weddings"))}
+            />
+          )}
+
+          {/* ================= VIEW 7: VENUES OPENFREEMAP ================= */}
           {activeTab === "venues" && (
             <VenuesMapView
               weddings={visibleWeddings}

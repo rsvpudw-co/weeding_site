@@ -314,31 +314,35 @@ export default function CallLogModal({
             </div>
           </div>
 
-          {/* Simple Tab Switcher */}
+          {/* Clean Tab Switcher */}
           <div className="flex gap-2 mt-4 pt-3 border-t border-white/10 text-xs relative z-10">
             <button
               type="button"
               onClick={() => setActiveTab("call_desk")}
-              className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer btn-interactive ${
+              className={`px-3.5 py-1.5 rounded-xl font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === "call_desk"
-                  ? "bg-white text-[#1E3A8A] shadow-xs"
+                  ? "bg-white text-slate-900 shadow-xs"
                   : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >
-              📞 {!canUpdateCallLogs ? "Call History & Responses" : "Log Call Notes"} ({callLogs.length})
+              <PhoneCall className="w-3.5 h-3.5" />
+              <span>
+                {!canUpdateCallLogs ? "Call History" : "Log Call Notes"} ({callLogs.length})
+              </span>
             </button>
 
             {canEditGuests && (
               <button
                 type="button"
                 onClick={() => setActiveTab("edit_guest")}
-                className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer btn-interactive ${
+                className={`px-3.5 py-1.5 rounded-xl font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeTab === "edit_guest"
-                    ? "bg-[#84e030] text-[#0f2922] shadow-xs font-extrabold"
+                    ? "bg-white text-slate-900 shadow-xs"
                     : "bg-white/10 text-white hover:bg-white/20"
                 }`}
               >
-                ✏️ Edit Guest Info
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Guest Info</span>
               </button>
             )}
           </div>
@@ -403,9 +407,9 @@ export default function CallLogModal({
                           onChange={(e) => setUpdateRsvp(e.target.value)}
                           className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                         >
-                          <option value="Confirmed">✓ Confirmed</option>
-                          <option value="Pending">⏳ Pending</option>
-                          <option value="Declined">✕ Declined</option>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Declined">Regrets (Declined)</option>
                         </select>
                       </div>
                     ) : (
@@ -476,9 +480,9 @@ export default function CallLogModal({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="bg-[#1E3A8A] hover:bg-[#172554] text-white px-4 py-1.5 rounded-lg font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      className="bg-rose-500 hover:bg-rose-600 text-white px-4 py-2 rounded-xl font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm"
                     >
-                      <PhoneCall className="w-3.5 h-3.5 text-[#FF6574]" />
+                      <PhoneCall className="w-3.5 h-3.5" />
                       <span>{isSubmitting ? "Saving..." : `Save Call #${nextCallNumber}`}</span>
                     </button>
                   </div>
@@ -639,8 +643,8 @@ export default function CallLogModal({
                     }
                     className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                   >
-                    <option value="Groom">🤵 Groom Side</option>
-                    <option value="Bride">👰 Bride Side</option>
+                    <option value="Groom">Groom Side</option>
+                    <option value="Bride">Bride Side</option>
                   </select>
                 </div>
 
@@ -655,9 +659,9 @@ export default function CallLogModal({
                     }
                     className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                   >
-                    <option value="Confirmed">✓ Confirmed (Attending)</option>
-                    <option value="Pending">⏳ Pending</option>
-                    <option value="Declined">✕ Regrets (Not Coming)</option>
+                    <option value="Confirmed">Confirmed (Attending)</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Declined">Regrets (Not Coming)</option>
                   </select>
                 </div>
 

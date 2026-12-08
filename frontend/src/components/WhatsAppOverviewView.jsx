@@ -31,64 +31,11 @@ export default function WhatsAppOverviewView({
   onBack,
   onOpenWhatsAppModal,
 }) {
-  const { canSendWhatsApp, isViewOnly, isMarriageClient } = useAuth();
+  const { canSendWhatsApp, isViewOnly } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all"); // 'all' | 'done' | 'opened' | 'pending'
+  const [filterStatus, setFilterStatus] = useState("all");
 
-  // If no wedding selected, prompt user to select a marriage first
-  if (!wedding) {
-    return (
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
-        <div className="flex items-center gap-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4 text-slate-700" />
-            </button>
-          )}
-          <div>
-            <h2 className="text-xl font-black text-slate-900">Select Marriage First</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Choose a marriage to view its WhatsApp messaging outreach overview.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {weddings.length === 0 ? (
-            <div className="col-span-full p-8 text-center bg-white rounded-3xl border border-slate-200/80">
-              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
-            </div>
-          ) : (
-            weddings.map((w) => (
-              <div
-                key={w.id}
-                onClick={() => onSelectWedding && onSelectWedding(w, "whatsapp")}
-                className="bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-[#7c3aed]/50 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-[#7c3aed] transition-colors">
-                    {w.groom_name} & {w.bride_name}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {w.wedding_date || "Upcoming"} {w.city ? `• ${w.city}` : ""}
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
-                  {w.total_guests || 0} Guests
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Load message statuses persisted in localStorage for this wedding
+  // Hooks run unconditionally before any early return
   const waStatuses = useMemo(() => {
     try {
       const key = `wedding_wa_status_${wedding?.id || "default"}`;
@@ -98,13 +45,12 @@ export default function WhatsAppOverviewView({
     }
   }, [wedding?.id]);
 
-  // Normalize guest list with WhatsApp readiness & status
   const processedList = useMemo(() => {
     return guests.map((g) => {
       const rawContact = g.contact || "";
       const phone = normalizePhoneNumber(rawContact);
       const hasPhone = Boolean(phone);
-      const status = waStatuses[g.id] || "NOT SENT"; // "SENT" | "OPENED" | "NOT SENT"
+      const status = waStatuses[g.id] || "NOT SENT";
       const isDone = status === "SENT" || status === "OPENED";
 
       return {
@@ -117,7 +63,6 @@ export default function WhatsAppOverviewView({
     });
   }, [guests, waStatuses]);
 
-  // Filter by search & status
   const filteredGuests = useMemo(() => {
     return processedList.filter((g) => {
       const q = searchQuery.toLowerCase().trim();
@@ -133,6 +78,58 @@ export default function WhatsAppOverviewView({
       return true;
     });
   }, [processedList, searchQuery, filterStatus]);
+
+  if (!wedding) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-slate-700" />
+            </button>
+          )}
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Select a Wedding</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Choose a marriage to view its WhatsApp messaging outreach overview.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {weddings.length === 0 ? (
+            <div className="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200/80">
+              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
+            </div>
+          ) : (
+            weddings.map((w) => (
+              <div
+                key={w.id}
+                onClick={() => onSelectWedding && onSelectWedding(w, "whatsapp_overview")}
+                className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-rose-300 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
+              >
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-rose-600 transition-colors">
+                    {w.groom_name} &amp; {w.bride_name}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {w.wedding_date || "Upcoming"} {w.city ? `· ${w.city}` : ""}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                  {w.total_guests || 0} Guests
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // ================= METRICS: HOW MANY MESSAGES SO FAR DONE =================
   const totalGuests = guests.length;
@@ -215,8 +212,8 @@ export default function WhatsAppOverviewView({
         ) : null}
       </div>
 
-      {/* 2. HERO METRIC CARD: EXACTLY HOW MANY MESSAGES DONE */}
-      <div className="bg-gradient-to-br from-[#0c1e14] via-[#0f2e1d] to-[#0a1810] text-white p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-emerald-900/60 shadow-lg relative overflow-hidden">
+      {/* 2. HERO METRIC CARD */}
+      <div className="bg-gradient-to-br from-[#1E3A8A] via-slate-900 to-slate-950 text-white p-5 sm:p-7 rounded-2xl border border-slate-800 shadow-lg relative overflow-hidden">
         {/* Glow Effects */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#25d366]/10 rounded-full blur-2xl pointer-events-none" />
@@ -331,8 +328,8 @@ export default function WhatsAppOverviewView({
               className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               <option value="all">All Guests</option>
-              <option value="done">✓ Messages Done ({messagesDoneCount})</option>
-              <option value="pending">⏳ Pending to Send ({messagesPendingCount})</option>
+              <option value="done">Messages Done ({messagesDoneCount})</option>
+              <option value="pending">Pending ({messagesPendingCount})</option>
             </select>
           </div>
         </div>
@@ -357,12 +354,12 @@ export default function WhatsAppOverviewView({
                           {guest.guest_name}
                         </span>
                         {(guest.side || "").toLowerCase().includes("bride") ? (
-                          <span className="text-[9px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-100">
-                            👰 Bride
+                          <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200/70">
+                            Bride
                           </span>
                         ) : (
-                          <span className="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
-                            🤵 Groom
+                          <span className="text-[10px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200/70">
+                            Groom
                           </span>
                         )}
                       </div>

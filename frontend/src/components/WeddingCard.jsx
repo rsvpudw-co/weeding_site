@@ -1,18 +1,13 @@
-import React, { useRef, useEffect } from "react";
 import {
   Calendar,
   MapPin,
-  Users,
   Heart,
   ArrowRight,
   Edit3,
   Trash2,
-  Sparkles,
-  CheckCircle2,
   KeyRound,
   FileSpreadsheet,
 } from "lucide-react";
-import { animateFloat } from "../utils/animations";
 import { getWeddingCoverImage } from "../utils/weddingThemes";
 
 export default function WeddingCard({
@@ -23,91 +18,56 @@ export default function WeddingCard({
   onViewCredentials,
   onOpenGoogleSheet,
 }) {
-  const themeStyles = {
-    emerald: {
-      gradient: "from-[#14213D] via-[#1c2d52] to-[#0c1527]",
-      accent: "bg-[#F4EDE0] text-[#14213D]",
-      border: "border-[#E5DAC8]/40",
-      lightBg: "bg-[#FAF7F2]",
-      glow: "rgba(255, 107, 91, 0.25)",
-    },
-    rose: {
-      gradient: "from-[#14213D] via-[#24355a] to-[#0c1527]",
-      accent: "bg-[#FF6B5B] text-white",
-      border: "border-slate-200",
-      lightBg: "bg-[#FAF7F2]",
-      glow: "rgba(255, 107, 91, 0.25)",
-    },
-    purple: {
-      gradient: "from-purple-900 via-indigo-950 to-slate-950",
-      accent: "bg-purple-200 text-purple-950",
-      border: "border-purple-100",
-      lightBg: "bg-[#fbf7ff]",
-      glow: "rgba(147, 51, 234, 0.2)",
-    },
-    amber: {
-      gradient: "from-amber-700 via-orange-900 to-slate-900",
-      accent: "bg-amber-200 text-amber-950",
-      border: "border-amber-100",
-      lightBg: "bg-[#fffbeb]",
-      glow: "rgba(217, 119, 6, 0.2)",
-    },
-  };
-
-  const theme = themeStyles[wedding.cover_theme] || themeStyles.emerald;
   const totalGuests = Number(wedding.total_guests) || 0;
   const confirmedGuests = Number(wedding.confirmed_guests) || 0;
   const brideGuests = Number(wedding.bride_guests) || 0;
   const groomGuests = Number(wedding.groom_guests) || 0;
-  const rsvpPercentage = totalGuests > 0 ? Math.round((confirmedGuests / totalGuests) * 100) : 0;
-
-  const orbRef = useRef(null);
-  useEffect(() => {
-    if (orbRef.current) {
-      const tween = animateFloat(orbRef.current, 8, 3.5);
-      return () => tween?.kill();
-    }
-  }, []);
+  const rsvpPercentage =
+    totalGuests > 0 ? Math.round((confirmedGuests / totalGuests) * 100) : 0;
 
   const coverImage = getWeddingCoverImage(wedding.cover_theme || wedding.cover_image);
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 hover:border-[#FF6574] hover:shadow-xl card-hover-lift flex flex-col overflow-hidden group relative text-slate-800 shadow-sm transition-all">
-      {/* Card Header Cover - Dark elegant box with scrim (matches reference image) */}
-      <div className="p-5 sm:p-6 text-white relative overflow-hidden min-h-[160px] flex flex-col justify-between bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#172554]">
-        {/* Full Image */}
+    <article
+      onClick={() => onSelect(wedding)}
+      className="bg-white rounded-2xl border border-slate-200/90 hover:border-rose-300 card-hover-lift flex flex-col overflow-hidden group text-slate-800 shadow-2xs cursor-pointer"
+    >
+      {/* Cover Header */}
+      <div className="p-5 text-white relative overflow-hidden h-44 flex flex-col justify-between bg-slate-900">
         <img
           src={coverImage}
           alt={`${wedding.groom_name} & ${wedding.bride_name}`}
-          className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-60 mix-blend-overlay"
+          className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
           onError={(e) => {
             e.target.onerror = null;
-            e.target.src = "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80";
+            e.target.src =
+              "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80";
           }}
         />
 
-        {/* Soft, Transparent Scrim to Keep Text Crisp */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/30 pointer-events-none" />
+        {/* Editorial Scrim */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-slate-950/25 pointer-events-none" />
 
-        {/* Top Badges & Actions */}
-        <div className="flex items-center justify-between relative z-10 mb-4">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-semibold border border-white/20 shadow-xs">
-            <Heart className="w-3 h-3 fill-[#FF6574] text-[#FF6574] animate-pulse" />
-            <span>Marriage Event</span>
-          </div>
+        {/* Top Badges & Quick Utility Buttons */}
+        <div className="flex items-center justify-between gap-2 relative z-10">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md text-white text-[11px] font-semibold border border-white/20">
+            <Heart className="w-3 h-3 fill-rose-400 text-rose-400" />
+            <span>Wedding</span>
+          </span>
 
-          <div className="flex items-center gap-1.5">
+          <div
+            className="flex items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
+          >
             {onOpenGoogleSheet && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenGoogleSheet(wedding);
-                }}
-                className="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-all text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
-                title="Live Google Sheet Two-Way Sync"
+                onClick={() => onOpenGoogleSheet(wedding)}
+                className="px-2 py-1 rounded-lg bg-slate-950/50 hover:bg-slate-950/80 backdrop-blur-md border border-white/15 text-white transition-colors text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                title="Google Sheet Two-Way Sync"
+                aria-label="Open Google Sheet Sync"
               >
-                <FileSpreadsheet className="w-3 h-3 text-[#FF6574]" />
+                <FileSpreadsheet className="w-3 h-3 text-emerald-400" />
                 <span>Sheet</span>
               </button>
             )}
@@ -115,12 +75,10 @@ export default function WeddingCard({
             {onViewCredentials && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onViewCredentials(wedding);
-                }}
-                className="px-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/40 text-amber-200 hover:text-white transition-all text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                title="View & Share Client Login Credentials"
+                onClick={() => onViewCredentials(wedding)}
+                className="px-2 py-1 rounded-lg bg-slate-950/50 hover:bg-slate-950/80 backdrop-blur-md border border-white/15 text-white transition-colors text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                title="View Client Portal Access"
+                aria-label="View Client Portal Credentials"
               >
                 <KeyRound className="w-3 h-3 text-amber-300" />
                 <span>Access</span>
@@ -130,12 +88,10 @@ export default function WeddingCard({
             {onEdit && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit(wedding);
-                }}
-                className="p-1 rounded-full bg-white/10 hover:bg-white/25 text-white transition-all hover:scale-110 active:scale-95 cursor-pointer"
+                onClick={() => onEdit(wedding)}
+                className="p-1.5 rounded-lg bg-slate-950/50 hover:bg-slate-950/80 backdrop-blur-md border border-white/15 text-white transition-colors cursor-pointer"
                 title="Edit Wedding Details"
+                aria-label="Edit Wedding Details"
               >
                 <Edit3 className="w-3.5 h-3.5" />
               </button>
@@ -144,12 +100,10 @@ export default function WeddingCard({
             {onDelete && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(wedding);
-                }}
-                className="p-1 rounded-full bg-white/10 hover:bg-rose-500 text-white transition-all hover:scale-110 active:scale-95 cursor-pointer"
+                onClick={() => onDelete(wedding)}
+                className="p-1.5 rounded-lg bg-slate-950/50 hover:bg-rose-600 backdrop-blur-md border border-white/15 text-white transition-colors cursor-pointer"
                 title="Delete Wedding"
+                aria-label="Delete Wedding"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -157,88 +111,98 @@ export default function WeddingCard({
           </div>
         </div>
 
-        {/* Bride & Groom Names */}
+        {/* Couple Names */}
         <div className="relative z-10">
-          <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2 flex-wrap drop-shadow-xs">
-            <span className="group-hover:text-blue-100 transition-colors">{wedding.groom_name}</span>
-            <span className="text-[#FF6574] text-lg font-serif italic">&</span>
-            <span className="group-hover:text-white transition-colors">{wedding.bride_name}</span>
+          <h3 className="text-xl font-bold tracking-tight text-white flex items-center gap-1.5 flex-wrap">
+            <span>{wedding.groom_name}</span>
+            <span className="text-rose-400 font-serif italic font-normal">&amp;</span>
+            <span>{wedding.bride_name}</span>
           </h3>
-          <p className="text-xs text-white/70 mt-1 line-clamp-1 font-normal">
-            {wedding.notes || "Grand Wedding Celebrations & Travel Directory"}
-          </p>
+          {wedding.notes && (
+            <p className="text-xs text-white/75 mt-0.5 line-clamp-1">
+              {wedding.notes}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Card Body - Crisp White matching screenshot */}
-      <div className="p-5 flex-1 flex flex-col justify-between space-y-4 bg-white text-slate-800">
-        {/* Event Details */}
+      {/* Card Body */}
+      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+        {/* Date & Venue */}
         <div className="space-y-2 text-xs">
-          {/* Date */}
-          <div className="flex items-center gap-2 text-slate-700 font-semibold">
-            <div className="w-6 h-6 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center shrink-0 border border-orange-200/70">
-              <Calendar className="w-3.5 h-3.5 text-orange-500" />
+          <div className="flex items-center gap-2.5 text-slate-700 font-medium">
+            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200/70">
+              <Calendar className="w-3.5 h-3.5" />
             </div>
-            <span>{wedding.wedding_date || "Wedding Date TBD"}</span>
+            <span>{wedding.wedding_date || "Date TBD"}</span>
           </div>
 
-          {/* Venue & City */}
-          <div className="flex items-center gap-2 text-slate-600 font-medium">
-            <div className="w-6 h-6 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-200/70">
+          <div className="flex items-center gap-2.5 text-slate-600 font-medium">
+            <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-200/70">
               <MapPin className="w-3.5 h-3.5" />
             </div>
             <span className="truncate">
               {wedding.venue ? `${wedding.venue}, ` : ""}
-              {wedding.city || "Venue specified in directory"}
+              {wedding.city || "Venue TBD"}
             </span>
           </div>
         </div>
 
-        {/* Guest Distribution & Stats */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2.5 transition-colors">
+        {/* Guest Capacity & Progress */}
+        <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">Guest Capacity</span>
-            <span className="font-extrabold text-slate-800">
-              {totalGuests} Registered
-            </span>
+            <span className="text-slate-500 font-medium">Registered Guests</span>
+            <span className="font-bold text-slate-900 tabular-nums">{totalGuests}</span>
           </div>
 
-          {/* Bride vs Groom Breakdown Pill (Matches Screenshot) */}
-          <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
-            <div className="flex items-center justify-between bg-rose-50 border border-rose-200/80 px-2.5 py-1 rounded-xl text-rose-600 hover:scale-102 transition-transform">
-              <span>👰 Bride:</span>
-              <span className="font-extrabold">{brideGuests}</span>
+          {/* Groom / Bride Split */}
+          <div className="grid grid-cols-2 gap-2 text-[11px] font-semibold">
+            <div className="flex items-center justify-between bg-white border border-slate-200/80 px-2.5 py-1.5 rounded-lg">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                Bride
+              </span>
+              <span className="font-bold text-slate-900 tabular-nums">{brideGuests}</span>
             </div>
-            <div className="flex items-center justify-between bg-sky-50 border border-sky-200/80 px-2.5 py-1 rounded-xl text-sky-700 hover:scale-102 transition-transform">
-              <span>🤵 Groom:</span>
-              <span className="font-extrabold">{groomGuests}</span>
+            <div className="flex items-center justify-between bg-white border border-slate-200/80 px-2.5 py-1.5 rounded-lg">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="w-2 h-2 rounded-full bg-sky-500" />
+                Groom
+              </span>
+              <span className="font-bold text-slate-900 tabular-nums">{groomGuests}</span>
             </div>
           </div>
 
-          {/* RSVP Progress bar */}
+          {/* RSVP Progress */}
           <div>
-            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-              <span className="font-medium">RSVP Confirmed</span>
-              <span className="font-bold text-emerald-600">{rsvpPercentage}% ({confirmedGuests})</span>
+            <div className="flex items-center justify-between text-[11px] mb-1.5">
+              <span className="text-slate-500 font-medium">RSVP Confirmed</span>
+              <span className="font-bold text-emerald-700 tabular-nums">
+                {rsvpPercentage}% ({confirmedGuests})
+              </span>
             </div>
-            <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
               <div
-                className="bg-emerald-500 h-full rounded-full transition-all duration-700"
-                style={{ width: `${Math.max(rsvpPercentage, 3)}%` }}
+                className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                style={{ width: `${totalGuests > 0 ? Math.max(rsvpPercentage, 4) : 0}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* Action: Open Directory (Coral Pink Button matching screenshot) */}
+        {/* Footer CTA */}
         <button
-          onClick={() => onSelect(wedding)}
-          className="w-full bg-[#FF6574] hover:bg-[#e05463] active:scale-98 text-white py-2.5 sm:py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer group/btn btn-interactive"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(wedding);
+          }}
+          className="w-full bg-slate-900 group-hover:bg-rose-500 text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
-          <span>Manage Guest Directory</span>
-          <ArrowRight className="w-4 h-4 text-white group-hover/btn:translate-x-1.5 transition-transform" />
+          <span>Open Guest Directory</span>
+          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </div>
-    </div>
+    </article>
   );
 }

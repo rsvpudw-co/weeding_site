@@ -336,24 +336,24 @@ export default function CallCenterManagementModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-fadeIn overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-[#E5DAC8] overflow-hidden my-auto flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/50 backdrop-blur-xs animate-fadeIn overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[92vh]">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-[#14213D] via-[#1c2d52] to-[#14213D] px-6 py-5 text-white flex items-center justify-between shrink-0 shadow-sm">
+        <div className="bg-gradient-to-r from-[#1E3A8A] via-[#1e3a8a] to-slate-900 px-6 py-5 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner">
-              <Headphones className="w-6 h-6 text-[#FF6B5B]" />
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+              <Headphones className="w-5 h-5 text-rose-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-extrabold tracking-tight font-serif text-[#F4EDE0]">
-                  Call Center Team & Allocation
+                <h2 className="text-lg font-bold tracking-tight text-white">
+                  Call Center Team &amp; Allocation
                 </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FF6B5B]/20 text-[#FF6B5B] border border-[#FF6B5B]/30">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-rose-200 border border-white/20">
                   Admin Control
                 </span>
               </div>
-              <p className="text-xs text-[#F4EDE0]/80 mt-0.5">
+              <p className="text-xs text-blue-100/80 mt-0.5">
                 Create telecaller accounts, assign specific marriages, and manage call desk access.
               </p>
             </div>
@@ -391,30 +391,30 @@ export default function CallCenterManagementModal({
         )}
 
         {/* Tab Switcher & Quick Metrics */}
-        <div className="px-6 pt-4 pb-3 border-b border-slate-100 bg-[#FAF7F2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 bg-[#F4EDE0] p-1 rounded-2xl border border-[#E5DAC8]">
+        <div className="px-6 pt-4 pb-3 border-b border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
             <button
               onClick={() => setActiveTab("team")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "team"
-                  ? "bg-[#14213D] text-[#F4EDE0] shadow-sm"
-                  : "text-slate-700 hover:text-[#14213D]"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Users className={`w-4 h-4 ${activeTab === "team" ? "text-[#FF6B5B]" : "text-slate-500"}`} />
+              <Users className={`w-3.5 h-3.5 ${activeTab === "team" ? "text-rose-500" : "text-slate-400"}`} />
               <span>Call Center Agents ({callCenterUsers.length})</span>
             </button>
 
             <button
               onClick={() => setActiveTab("create")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "create"
-                  ? "bg-[#14213D] text-[#F4EDE0] shadow-sm"
-                  : "text-slate-700 hover:text-[#14213D]"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <UserPlus className={`w-4 h-4 ${activeTab === "create" ? "text-[#FF6B5B]" : "text-slate-500"}`} />
-              <span>+ Create New ID</span>
+              <UserPlus className={`w-3.5 h-3.5 ${activeTab === "create" ? "text-rose-500" : "text-slate-400"}`} />
+              <span>Create New ID</span>
             </button>
           </div>
 
@@ -560,16 +560,16 @@ export default function CallCenterManagementModal({
                             <select
                               value={agent.wedding_id || "all"}
                               onChange={(e) => handleQuickReassign(agent, e.target.value)}
-                              className={`w-full appearance-none pl-3 pr-8 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#FF6B5B]/20 ${
+                              className={`w-full appearance-none pl-3 pr-8 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 ${
                                 isGlobal
                                   ? "bg-amber-50/70 border-amber-300 text-amber-900"
-                                  : "bg-[#FAF7F2] border-[#E5DAC8] text-[#14213D] font-extrabold"
+                                  : "bg-slate-50 border-slate-200 text-slate-900 font-bold"
                               }`}
                             >
-                              <option value="all">🌟 All Marriages (Global Call Desk)</option>
+                              <option value="all">All Marriages (Global Call Desk)</option>
                               {weddings.map((w) => (
                                 <option key={w.id} value={w.id}>
-                                  💍 {w.groom_name} & {w.bride_name} ({w.total_guests || 0} guests)
+                                  {w.groom_name} &amp; {w.bride_name} ({w.total_guests || 0} guests)
                                 </option>
                               ))}
                             </select>
@@ -737,12 +737,12 @@ export default function CallCenterManagementModal({
                     <select
                       value={formData.wedding_id}
                       onChange={(e) => setFormData({ ...formData, wedding_id: e.target.value })}
-                      className="w-full appearance-none px-3.5 py-3 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FF6B5B]/20 focus:border-[#FF6B5B]"
+                      className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     >
-                      <option value="all">🌟 All Marriages (Global Call Desk - Agent can access all)</option>
+                      <option value="all">All Marriages (Global Call Desk)</option>
                       {weddings.map((w) => (
                         <option key={w.id} value={w.id}>
-                          💍 {w.groom_name} & {w.bride_name} — {w.venue || w.city || "Venue"} ({w.total_guests || 0} guests)
+                          {w.groom_name} &amp; {w.bride_name} — {w.venue || w.city || "Venue"} ({w.total_guests || 0} guests)
                         </option>
                       ))}
                     </select>
@@ -766,7 +766,7 @@ export default function CallCenterManagementModal({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="bg-[#FF6B5B] hover:bg-[#E85545] active:scale-98 text-white px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 shadow-md shadow-[#FF6B5B]/20 cursor-pointer disabled:opacity-50 transition-all"
+                    className="bg-rose-500 hover:bg-rose-600 text-white px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-rose-500/20 cursor-pointer disabled:opacity-50 transition-all btn-interactive"
                   >
                     {isSubmitting ? (
                       <>
@@ -775,7 +775,7 @@ export default function CallCenterManagementModal({
                       </>
                     ) : (
                       <>
-                        <UserPlus className="w-3.5 h-3.5 text-[#F4EDE0]" />
+                        <UserPlus className="w-3.5 h-3.5" />
                         <span>Create Call Center Account</span>
                       </>
                     )}

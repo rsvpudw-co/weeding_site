@@ -31,60 +31,7 @@ export default function RsvpAnalyticsView({
   const [activeSlice, setActiveSlice] = useState(null);
   const [activeBubble, setActiveBubble] = useState(null);
 
-  // If no wedding selected, prompt user to select a marriage first
-  if (!wedding) {
-    return (
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
-        <div className="flex items-center gap-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4 text-slate-700" />
-            </button>
-          )}
-          <div>
-            <h2 className="text-xl font-black text-slate-900">Select Marriage First</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Choose a marriage to inspect its RSVP confirmed, pending, and regrets analytics.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {weddings.length === 0 ? (
-            <div className="col-span-full p-8 text-center bg-white rounded-3xl border border-slate-200/80">
-              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
-            </div>
-          ) : (
-            weddings.map((w) => (
-              <div
-                key={w.id}
-                onClick={() => onSelectWedding && onSelectWedding(w, "rsvp")}
-                className="bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-[#7c3aed]/50 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
-              >
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-[#7c3aed] transition-colors">
-                    {w.groom_name} & {w.bride_name}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {w.wedding_date || "Upcoming"} {w.city ? `• ${w.city}` : ""}
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
-                  {w.total_guests || 0} Guests
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Filter guests by side if selected
+  // Filter guests by side if selected (hooks must execute unconditionally before any early return)
   const filteredGuests = useMemo(() => {
     if (sideFilter === "groom") {
       return guests.filter((g) => (g.side || "").toLowerCase().includes("groom"));
@@ -95,7 +42,6 @@ export default function RsvpAnalyticsView({
     return guests;
   }, [guests, sideFilter]);
 
-  // Overall RSVP Counts
   const total = filteredGuests.length;
 
   const confirmedList = useMemo(
@@ -146,7 +92,6 @@ export default function RsvpAnalyticsView({
   const pendingPct = total > 0 ? Math.round((pendingCount / total) * 100) : 0;
   const regretsPct = total > 0 ? Math.round((regretsCount / total) * 100) : 0;
 
-  // Groom vs Bride Breakdown
   const groomConfirmed = guests.filter(
     (g) =>
       (g.side || "").toLowerCase().includes("groom") &&
@@ -185,11 +130,10 @@ export default function RsvpAnalyticsView({
         (g.rsvp_status || "").toLowerCase().includes("regret"))
   ).length;
 
-  // ------------------- SVG PIE / DONUT CHART GENERATION -------------------
   const pieSlices = useMemo(() => {
     if (total === 0) return [];
     const radius = 80;
-    const innerRadius = 48; // Donut hole
+    const innerRadius = 48;
     const cx = 100;
     const cy = 100;
 
@@ -223,7 +167,7 @@ export default function RsvpAnalyticsView({
       },
     ].filter((d) => d.count > 0);
 
-    let cumulativeAngle = -Math.PI / 2; // Start from top 12 o'clock
+    let cumulativeAngle = -Math.PI / 2;
 
     return data.map((d) => {
       const sliceAngle = (d.count / total) * 2 * Math.PI;
@@ -243,7 +187,6 @@ export default function RsvpAnalyticsView({
 
       const largeArc = sliceAngle > Math.PI ? 1 : 0;
 
-      // Donut arc SVG path
       const path = [
         `M ${x1} ${y1}`,
         `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
@@ -259,8 +202,6 @@ export default function RsvpAnalyticsView({
     });
   }, [total, confirmedCount, pendingCount, regretsCount, confirmedPct, pendingPct, regretsPct]);
 
-  // ------------------- SVG BUBBLE CHART GENERATION -------------------
-  // Pack bubbles representing distinct RSVP parties & subgroups
   const bubbles = useMemo(() => {
     const rawGroups = [
       {
@@ -335,6 +276,58 @@ export default function RsvpAnalyticsView({
       };
     });
   }, [groomConfirmed, brideConfirmed, groomPending, bridePending, regretsCount, total]);
+
+  if (!wedding) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto animate-fadeIn">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 sm:p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-slate-700" />
+            </button>
+          )}
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Select a Wedding</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Choose a marriage to inspect its RSVP confirmed, pending, and regrets analytics.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {weddings.length === 0 ? (
+            <div className="col-span-full p-8 text-center bg-white rounded-2xl border border-slate-200/80">
+              <p className="text-sm font-semibold text-slate-500">No marriages found.</p>
+            </div>
+          ) : (
+            weddings.map((w) => (
+              <div
+                key={w.id}
+                onClick={() => onSelectWedding && onSelectWedding(w, "rsvp")}
+                className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-rose-300 hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
+              >
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-rose-600 transition-colors">
+                    {w.groom_name} &amp; {w.bride_name}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {w.wedding_date || "Upcoming"} {w.city ? `· ${w.city}` : ""}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                  {w.total_guests || 0} Guests
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-3 sm:p-5 md:p-8 space-y-4 sm:space-y-5 animate-fadeIn min-w-0 max-w-7xl mx-auto">
