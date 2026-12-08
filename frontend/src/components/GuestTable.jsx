@@ -20,9 +20,11 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Users,
+  Image as ImageIcon,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { animateStaggerIn } from "../utils/animations";
+import { getGuestIdCardMeta } from "../utils/idCardUtils";
 
 const getAvatarTheme = (name = "") => {
   const char = (name.charAt(0) || "G").toUpperCase();
@@ -58,6 +60,25 @@ export default function GuestTable({
   const { isAdmin, isViewOnly, canEditGuests, canUpdateCallLogs, canSendWhatsApp } = useAuth();
   const showCallDesk = true;
 
+  const renderIdBadge = (guest, extraClass = "") => {
+    const meta = getGuestIdCardMeta(guest);
+    if (!meta.hasDocument) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => onViewGuest && onViewGuest(guest, { expandIdPreview: true })}
+        title={meta.isImage ? "Preview attached ID Photo" : "Preview attached ID PDF document"}
+        className={`text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer transition-colors ${extraClass}`}
+      >
+        {meta.isImage ? (
+          <ImageIcon className="w-2.5 h-2.5 text-emerald-600" />
+        ) : (
+          <FileText className="w-2.5 h-2.5 text-indigo-600" />
+        )}
+        <span>{meta.isImage ? "ID Photo" : "ID PDF"}</span>
+      </button>
+    );
+  };
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
@@ -210,7 +231,7 @@ export default function GuestTable({
                         </span>
                       )}
 
-                      {guest.contact && (
+                      {guest.contact ? (
                         <a
                           href={`tel:${guest.contact}`}
                           onClick={(e) => e.stopPropagation()}
@@ -219,7 +240,13 @@ export default function GuestTable({
                           <PhoneCall className="w-2.5 h-2.5" />
                           <span>{guest.contact}</span>
                         </a>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">No phone</span>
                       )}
+
+                      <span onClick={(e) => e.stopPropagation()} className="ml-auto">
+                        {renderIdBadge(guest)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -481,17 +508,7 @@ export default function GuestTable({
                           ) : (
                             <span className="text-[11px] text-slate-400">No phone</span>
                           )}
-                          {guest.id_card_copy && (
-                            <button
-                              type="button"
-                              onClick={() => onViewGuest && onViewGuest(guest)}
-                              title="View attached ID document"
-                              className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-1.5 py-0.2 rounded-md inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <FileText className="w-2.5 h-2.5" />
-                              <span>ID</span>
-                            </button>
-                          )}
+                          {renderIdBadge(guest)}
                         </div>
                       </div>
                     </div>

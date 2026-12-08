@@ -92,7 +92,7 @@ export default function Hero() {
       const next = !prev;
       try {
         localStorage.setItem("wedding_sidebar_collapsed", String(next));
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
   }, []);
@@ -120,6 +120,7 @@ export default function Hero() {
   const [isAddGuestModalOpen, setIsAddGuestModalOpen] = useState(false);
   const [editingGuest, setEditingGuest] = useState(null);
   const [viewingGuest, setViewingGuest] = useState(null);
+  const [expandIdCardOnView, setExpandIdCardOnView] = useState(false);
   const [deletingGuest, setDeletingGuest] = useState(null);
   const [callingGuest, setCallingGuest] = useState(null);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
@@ -210,7 +211,7 @@ export default function Hero() {
     if (selectedWedding?.id && selectedWedding.id !== "all") {
       try {
         sessionStorage.setItem("manish_selected_wedding_id", selectedWedding.id);
-      } catch (e) {}
+      } catch (e) { }
     }
   }, [selectedWedding]);
 
@@ -260,14 +261,14 @@ export default function Hero() {
         weddings.find((w) => w.id === user.wedding_id) ||
         (user.assigned_wedding_name
           ? {
-              id: user.wedding_id,
-              groom_name: user.assigned_wedding_name.split("&")[0]?.trim() || "Groom",
-              bride_name: user.assigned_wedding_name.split("&")[1]?.trim() || "Bride",
-              wedding_date: user.wedding_date || "",
-              venue: user.venue || "",
-              city: user.city || "",
-              cover_theme: "emerald",
-            }
+            id: user.wedding_id,
+            groom_name: user.assigned_wedding_name.split("&")[0]?.trim() || "Groom",
+            bride_name: user.assigned_wedding_name.split("&")[1]?.trim() || "Bride",
+            wedding_date: user.wedding_date || "",
+            venue: user.venue || "",
+            city: user.city || "",
+            cover_theme: "emerald",
+          }
           : null);
 
       if (matched) {
@@ -416,12 +417,20 @@ export default function Hero() {
 
     joinActiveRooms();
 
+    const isMatchingWedding = (eventWeddingId, currentId) => {
+      if (!eventWeddingId || !currentId || currentId === "all") return true;
+      if (eventWeddingId === currentId) return true;
+      const cleanEvent = String(eventWeddingId).replace(/^wedding_/, "");
+      const cleanCurr = String(currentId).replace(/^wedding_/, "");
+      return cleanEvent === cleanCurr;
+    };
+
     let guestUpdateTimer = null;
     const handleGuestsUpdated = (payload) => {
-      const eventWeddingId = payload?.wedding_id;
+      const eventWeddingId = payload?.wedding_id || payload?.weddingId;
       const currentId = activeWeddingRef.current;
       // Only refresh if mutation belongs to current wedding or viewing all
-      if (!eventWeddingId || !currentId || currentId === "all" || eventWeddingId === currentId) {
+      if (isMatchingWedding(eventWeddingId, currentId)) {
         if (payload?.guest) {
           setGuests((prev) =>
             prev.map((g) => (g.id === payload.guest.id ? { ...g, ...payload.guest } : g))
@@ -439,9 +448,9 @@ export default function Hero() {
     };
 
     const handleCallLogsUpdated = (payload) => {
-      const eventWeddingId = payload?.wedding_id;
+      const eventWeddingId = payload?.wedding_id || payload?.weddingId;
       const currentId = activeWeddingRef.current;
-      if (!eventWeddingId || !currentId || currentId === "all" || eventWeddingId === currentId) {
+      if (isMatchingWedding(eventWeddingId, currentId)) {
         if (payload?.guest) {
           setGuests((prev) =>
             prev.map((g) => (g.id === payload.guest.id ? { ...g, ...payload.guest } : g))
@@ -508,11 +517,11 @@ export default function Hero() {
           return prev.map((t) =>
             t.id === wedding.id
               ? {
-                  ...t,
-                  wedding,
-                  title: `${wedding.groom_name} & ${wedding.bride_name}`,
-                  count: wedding.total_guests,
-                }
+                ...t,
+                wedding,
+                title: `${wedding.groom_name} & ${wedding.bride_name}`,
+                count: wedding.total_guests,
+              }
               : t
           );
         }
@@ -541,7 +550,7 @@ export default function Hero() {
       try {
         sessionStorage.removeItem("manish_selected_wedding_id");
         localStorage.removeItem("manish_selected_wedding_id");
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -690,10 +699,10 @@ export default function Hero() {
           prev.map((t) =>
             t.id === editingWedding.id
               ? {
-                  ...t,
-                  wedding: mergedWedding,
-                  title: `${mergedWedding.groom_name} & ${mergedWedding.bride_name}`,
-                }
+                ...t,
+                wedding: mergedWedding,
+                title: `${mergedWedding.groom_name} & ${mergedWedding.bride_name}`,
+              }
               : t
           )
         );
@@ -741,7 +750,7 @@ export default function Hero() {
           sessionStorage.removeItem("manish_selected_wedding_id");
           localStorage.removeItem("manish_selected_wedding_id");
         }
-      } catch (e) {}
+      } catch (e) { }
 
       showToast("Marriage card removed");
 
@@ -856,7 +865,8 @@ export default function Hero() {
 
       if (editingGuest) {
         const updatedGuest = await api.updateGuest(editingGuest.id, payload);
-        const merged = { ...editingGuest, ...payload, ...(updatedGuest || {}) };
+        const { _idCardFile, _removeIdCard, ...cleanPayload } = payload;
+        const merged = { ...editingGuest, ...cleanPayload, ...(updatedGuest || {}) };
         setGuests((prev) =>
           prev.map((g) => (g.id === editingGuest.id ? merged : g))
         );
@@ -1166,8 +1176,8 @@ export default function Hero() {
                     onOpenGoogleSheet={
                       !isMarriageClient && !isViewOnly
                         ? (w) => {
-                            setGoogleSheetModalWedding(w);
-                          }
+                          setGoogleSheetModalWedding(w);
+                        }
                         : null
                     }
                   />
@@ -1369,14 +1379,16 @@ export default function Hero() {
                   onResetFilters={handleResetFilters}
                   resultCount={displayedGuests.length}
                 />
-
                 {/* Guest Directory Table */}
                 <GuestTable
                   guests={displayedGuests}
                   loading={loading}
                   onEditGuest={handleOpenEditGuestModal}
                   onDeleteGuest={(guest) => setDeletingGuest(guest)}
-                  onViewGuest={(guest) => setViewingGuest(guest)}
+                  onViewGuest={(guest, opts = {}) => {
+                    setExpandIdCardOnView(Boolean(opts?.expandIdPreview));
+                    setViewingGuest(guest);
+                  }}
                   onOpenCallLogs={handleOpenCallLogs}
                   onOpenQuickWhatsApp={(guest) => {
                     setWhatsAppModalInitialGuest(guest);
@@ -1445,7 +1457,7 @@ export default function Hero() {
             />
           )}
         </main>
-        </div>
+      </div>
 
       {/* ================= MODALS ================= */}
 
@@ -1509,7 +1521,11 @@ export default function Hero() {
       <GuestDetailsDrawer
         isOpen={Boolean(viewingGuest)}
         guest={viewingGuest}
-        onClose={() => setViewingGuest(null)}
+        initialExpandIdCard={expandIdCardOnView}
+        onClose={() => {
+          setViewingGuest(null);
+          setExpandIdCardOnView(false);
+        }}
         onEdit={canEditGuests ? (guest) => {
           setViewingGuest(null);
           handleOpenEditGuestModal(guest);
