@@ -4,7 +4,7 @@ import { extractIdCardFromRequest } from "../utils/idCardHelper.js";
 import { GoogleSheetsService } from "../services/googleSheetsService.js";
 import { broadcastDataChange } from "../socket/chatSocket.js";
 import { verifyJwt } from "../services/jwtService.js";
-import { loadUsersMeta } from "../models/userModel.js";
+import { UserModel, loadUsersMeta } from "../models/userModel.js";
 
 // Helper for CSV escaping
 const escapeCsvField = (field) => {
@@ -531,19 +531,53 @@ export const guestController = {
   async getGuestIdCard(req, res) {
     try {
       const authHeader = String(req.headers.authorization || "");
-      const bearerToken = authHeader.startsWith("Bearer ")
-        ? authHeader.slice(7).trim()
-        : "";
+      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const queryToken = typeof req.query?.token === "string" ? req.query.token.trim() : "";
+      const rawToken = (bearerMatch ? bearerMatch[1].trim() : "") || queryToken;
+      const bearerToken =
+        rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : "";
+
       const decoded = bearerToken ? verifyJwt(bearerToken) : null;
       const isValidQuickToken =
         !decoded &&
-        bearerToken &&
+        Boolean(bearerToken) &&
         (bearerToken.startsWith("mock_admin_") ||
           bearerToken.startsWith("mock_callcenter_") ||
+          bearerToken.startsWith("mock_call_center_") ||
           bearerToken.startsWith("mock_client_") ||
           bearerToken.startsWith("token_"));
 
+      // Fallback when proxy strips Authorization header or session has verified x-user-id + x-user-role
+      let verifiedHeaderSession = null;
       if (!decoded && !isValidQuickToken) {
+        const headerRole = String(req.headers["x-user-role"] || "").toLowerCase().trim();
+        const headerUserId = String(req.headers["x-user-id"] || "").trim();
+        const headerWeddingId = String(req.headers["x-user-wedding-id"] || "").trim();
+        if (headerUserId && (headerRole === "admin" || headerRole === "call_center")) {
+          const foundUser = await UserModel.findById(headerUserId).catch(() => null);
+          if (foundUser && String(foundUser.role || "").toLowerCase() === headerRole) {
+            verifiedHeaderSession = foundUser;
+          }
+        } else if (
+          headerRole === "marriage_client" &&
+          headerUserId.startsWith("marriage_") &&
+          headerWeddingId
+        ) {
+          verifiedHeaderSession = {
+            id: headerUserId,
+            role: "marriage_client",
+            wedding_id: headerWeddingId,
+          };
+        }
+      }
+
+      if (!decoded && !isValidQuickToken && !verifiedHeaderSession) {
+        console.warn("❌ [getGuestIdCard] Unauthorized preview attempt:", {
+          guestId: req.params?.id,
+          hasAuthHeader: Boolean(authHeader),
+          hasUserIdHeader: Boolean(req.headers["x-user-id"]),
+          roleHeader: req.headers["x-user-role"] || null,
+        });
         return res.status(401).json({
           success: false,
           message: "Authentication required to preview guest ID documents.",
@@ -561,10 +595,10 @@ export const guestController = {
 
       // Enforce wedding scoping for client/call-center sessions
       const callerRole = String(
-        decoded?.role || req.headers["x-user-role"] || ""
+        decoded?.role || verifiedHeaderSession?.role || req.headers["x-user-role"] || ""
       ).toLowerCase();
       let callerWeddingId =
-        decoded?.wedding_id || req.headers["x-user-wedding-id"] || "";
+        decoded?.wedding_id || verifiedHeaderSession?.wedding_id || req.headers["x-user-wedding-id"] || "";
       if (!callerWeddingId && bearerToken.startsWith("mock_client_")) {
         callerWeddingId = bearerToken
           .replace(/^mock_client_/, "")

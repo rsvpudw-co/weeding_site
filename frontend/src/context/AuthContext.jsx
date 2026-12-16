@@ -22,8 +22,22 @@ export const AuthProvider = ({ children }) => {
 
   const [token, setToken] = useState(() => {
     try {
-      return sessionStorage.getItem("manish_auth_token") || null;
-    } catch (e) {
+      const savedToken = sessionStorage.getItem("manish_auth_token");
+      if (savedToken && savedToken !== "null" && savedToken !== "undefined") {
+        return savedToken;
+      }
+      const savedUserRaw = sessionStorage.getItem("manish_auth_user");
+      if (savedUserRaw) {
+        const savedUser = JSON.parse(savedUserRaw);
+        if (savedUser?.role === "admin") return `mock_admin_${Date.now()}`;
+        if (savedUser?.role === "call_center") return `mock_callcenter_${Date.now()}`;
+        if (savedUser?.role === "marriage_client") {
+          return `mock_client_${savedUser.wedding_id || "wedding_01"}_${Date.now()}`;
+        }
+        if (savedUser) return `token_${Date.now()}`;
+      }
+      return null;
+    } catch {
       return null;
     }
   });

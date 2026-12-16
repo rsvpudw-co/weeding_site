@@ -166,10 +166,20 @@ describe("Guest ID Card Photo & PDF Storage", () => {
     assert.equal(guest.id_card_mime_type, "image/jpeg");
     assert.equal(guest.id_card_file_name, "pan_card.jpg");
 
-    // 1b. Block unauthenticated direct URL access (401) and other-wedding access (403)
+    // 1b. Block unauthenticated direct URL access (401), spoofed bare role header (401), and other-wedding access (403)
     const unauthRes = createMockRes();
     await guestController.getGuestIdCard(createMockReq({ params: { id: guest.id } }), unauthRes);
     assert.equal(unauthRes.statusCode, 401);
+
+    const spoofedRoleOnlyRes = createMockRes();
+    await guestController.getGuestIdCard(
+      createMockReq({
+        params: { id: guest.id },
+        headers: { "x-user-role": "admin" },
+      }),
+      spoofedRoleOnlyRes
+    );
+    assert.equal(spoofedRoleOnlyRes.statusCode, 401);
 
     const wrongWeddingRes = createMockRes();
     await guestController.getGuestIdCard(
@@ -180,6 +190,27 @@ describe("Guest ID Card Photo & PDF Storage", () => {
       wrongWeddingRes
     );
     assert.equal(wrongWeddingRes.statusCode, 403);
+
+    // 1c. Accept fallback mock_call_center_, mock_admin_, and verified session header fallback when Authorization is absent
+    const mockAdminRes = createMockRes();
+    await guestController.getGuestIdCard(
+      createMockReq({
+        params: { id: guest.id },
+        headers: { authorization: `bearer mock_admin_${Date.now()}` },
+      }),
+      mockAdminRes
+    );
+    assert.equal(mockAdminRes.statusCode, 200);
+
+    const verifiedUserHeaderRes = createMockRes();
+    await guestController.getGuestIdCard(
+      createMockReq({
+        params: { id: guest.id },
+        headers: { "x-user-role": "admin", "x-user-id": "user_admin_01" },
+      }),
+      verifiedUserHeaderRes
+    );
+    assert.equal(verifiedUserHeaderRes.statusCode, 200);
 
     // 2. Serve stored photo inline to authenticated admin
     const getPhotoRes = createMockRes();
