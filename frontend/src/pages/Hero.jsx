@@ -47,6 +47,7 @@ import LoginPage from "./LoginPage";
 import { api, calculateStatsFromList } from "../services/api";
 import { socket } from "../services/socket";
 import { useAuth } from "../context/AuthContext";
+import { logErrorToTerminal } from "../components/ErrorBoundary";
 import {
   gsap,
   animateToastIn,
@@ -435,6 +436,9 @@ export default function Hero() {
           setGuests((prev) =>
             prev.map((g) => (g.id === payload.guest.id ? { ...g, ...payload.guest } : g))
           );
+          setViewingGuest((prev) =>
+            prev && prev.id === payload.guest.id ? { ...prev, ...payload.guest } : prev
+          );
         }
         if (guestUpdateTimer) clearTimeout(guestUpdateTimer);
         guestUpdateTimer = setTimeout(() => {
@@ -454,6 +458,9 @@ export default function Hero() {
         if (payload?.guest) {
           setGuests((prev) =>
             prev.map((g) => (g.id === payload.guest.id ? { ...g, ...payload.guest } : g))
+          );
+          setViewingGuest((prev) =>
+            prev && prev.id === payload.guest.id ? { ...prev, ...payload.guest } : prev
           );
         }
         if (guestUpdateTimer) clearTimeout(guestUpdateTimer);
@@ -866,6 +873,9 @@ export default function Hero() {
       if (editingGuest) {
         const updatedGuest = await api.updateGuest(editingGuest.id, payload);
         const { _idCardFile, _removeIdCard, ...cleanPayload } = payload;
+        if (cleanPayload.id_card_copy && String(cleanPayload.id_card_copy).startsWith("blob:")) {
+          delete cleanPayload.id_card_copy;
+        }
         const merged = { ...editingGuest, ...cleanPayload, ...(updatedGuest || {}) };
         setGuests((prev) =>
           prev.map((g) => (g.id === editingGuest.id ? merged : g))
@@ -889,7 +899,13 @@ export default function Hero() {
         console.warn("Background refresh notice after guest save:", refreshErr);
       }
     } catch (err) {
-      console.error("Error saving guest:", err);
+      console.error("❌ [Hero] Error saving guest / ID card:", err);
+      logErrorToTerminal(err, {
+        action: editingGuest ? "updateGuest" : "createGuest",
+        guestId: editingGuest?.id || null,
+        hasIdCardFile: Boolean(formData?._idCardFile),
+        removeIdCard: Boolean(formData?._removeIdCard),
+      });
       showToast(err?.message ? `Error: ${err.message}` : "Error saving guest", "error");
     } finally {
       setIsSubmittingGuest(false);
@@ -1024,7 +1040,7 @@ export default function Hero() {
       {toast && (
         <div
           ref={toastRef}
-          className={`fixed top-16 right-4 sm:right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold border ${
+          className={`fixed top-16 right-4 sm:right-6 z-[100] flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold border ${
             toast.type === "error"
               ? "bg-rose-600 text-white border-rose-700"
               : "bg-slate-900 text-white border-slate-800"

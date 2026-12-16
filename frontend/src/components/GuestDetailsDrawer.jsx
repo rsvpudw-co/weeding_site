@@ -103,7 +103,7 @@ function GuestDetailsDrawerContent({
   );
   const previewRequestKey =
     guest?.id && idCardMeta.hasDocument
-      ? `${guest.id}|${targetUrl}|${idCardMeta.hasBackendBinary ? "bin" : "url"}|${previewRetryKey}`
+      ? `${guest.id}|${targetUrl}|${guest.id_card_file_name || ""}|${guest.id_card_mime_type || ""}|${guest.id_card_file_size || ""}|${guest.updated_at || ""}|${idCardMeta.hasBackendBinary ? "bin" : "url"}|${previewRetryKey}`
       : "";
   const isCurrentPreview = previewState.requestKey === previewRequestKey;
   const syncPreviewSrc =
@@ -183,6 +183,10 @@ function GuestDetailsDrawerContent({
         }
       } catch (err) {
         if (cancelled || err?.name === "AbortError") return;
+        console.error("❌ [GuestDetailsDrawer] Failed to load ID card preview:", {
+          guestId: guest?.id,
+          error: err,
+        });
         setPreviewState({
           requestKey: previewRequestKey,
           src: "",

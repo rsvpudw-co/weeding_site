@@ -8,7 +8,7 @@ import { fileURLToPath } from "url";
 import { guestController } from "../controllers/guestController.js";
 import { GuestModel, sanitizeGuestPublicRecord } from "../models/guestModel.js";
 import { GuestIdCardModel } from "../models/guestIdCardModel.js";
-import { validateIdCardBuffer, parseMultipartFile, parseDataUrl } from "../utils/idCardHelper.js";
+import { validateIdCardBuffer, parseMultipartFile, parseDataUrl, sanitizeFileName } from "../utils/idCardHelper.js";
 import { signJwt } from "../services/jwtService.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -193,6 +193,7 @@ describe("Guest ID Card Photo & PDF Storage", () => {
     assert.equal(getPhotoRes.statusCode, 200);
     assert.equal(getPhotoRes.getHeader("content-type"), "image/jpeg");
     assert.match(getPhotoRes.getHeader("content-disposition"), /^inline;/);
+    assert.match(getPhotoRes.getHeader("cache-control"), /no-store/i);
     assert.deepEqual(getPhotoRes.body, JPEG_BYTES);
 
     // 3. Replace with PDF via multipart/form-data binary body
@@ -294,6 +295,122 @@ describe("Guest ID Card Photo & PDF Storage", () => {
     });
     assert.equal(masked.id_card_copy, "guest_id.pdf");
     assert.equal(masked.has_id_card, true);
+
+    const cleared = sanitizeGuestPublicRecord({
+      id: "guest_8ee9a90b",
+      id_card_copy: null,
+      id_card_mime_type: null,
+      id_card_file_name: null,
+    });
+    assert.equal(cleared.has_id_card, false);
+  });
+
+  it("handles updateGuest followed by uploadGuestIdCard replacement and remove_id_card deletion", async () => {
+    const adminToken = signJwt({ id: "user_admin_01", role: "admin", wedding_id: "all" });
+    const created = await GuestModel.create({
+      wedding_id: "wedding_01",
+      guest_name: "Replace Flow Guest",
+      side: "Bride",
+      id_card_copy: `data:image/jpeg;base64,${JPEG_BYTES.toString("base64")}`,
+      id_card_file_name: "initial.jpg",
+    });
+    createdIds.push(created.id);
+    assert.equal(created.id_card_copy, "initial.jpg");
+    assert.equal(created.has_id_card, true);
+
+    // Simulate frontend updateGuest PUT (without stale id_card fields) + POST /id-card replacement
+    const putRes = createMockRes();
+    await guestController.updateGuest(
+      createMockReq({
+        params: { id: created.id },
+        headers: { "x-user-role": "admin" },
+        body: {
+          guest_name: "Replace Flow Guest Updated",
+          remove_id_card: false,
+        },
+      }),
+      putRes
+    );
+    assert.equal(putRes.statusCode, 200);
+
+    const boundary = "----ReplaceBoundary77";
+    const multipartBody = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="replacement_passport.png"\r\nContent-Type: image/png\r\n\r\n`,
+        "utf8"
+      ),
+      PNG_BYTES,
+      Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"),
+    ]);
+    const replaceRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: created.id },
+        headers: {
+          "x-user-role": "admin",
+          "content-type": `multipart/form-data; boundary=${boundary}`,
+        },
+        body: multipartBody,
+      }),
+      replaceRes
+    );
+    assert.equal(replaceRes.statusCode, 200);
+    assert.equal(replaceRes.body.data.id_card_copy, "replacement_passport.png");
+    assert.equal(replaceRes.body.data.id_card_file_name, "replacement_passport.png");
+    assert.equal(replaceRes.body.data.id_card_mime_type, "image/png");
+    assert.equal(replaceRes.body.data.has_id_card, true);
+
+    const fetchRes = createMockRes();
+    await guestController.getGuestIdCard(
+      createMockReq({
+        params: { id: created.id },
+        headers: { authorization: `Bearer ${adminToken}` },
+      }),
+      fetchRes
+    );
+    assert.equal(fetchRes.statusCode, 200);
+    assert.equal(fetchRes.getHeader("content-type"), "image/png");
+    assert.deepEqual(fetchRes.body, PNG_BYTES);
+
+    // Simulate remove_id_card via updateGuest PUT
+    const removeRes = createMockRes();
+    await guestController.updateGuest(
+      createMockReq({
+        params: { id: created.id },
+        headers: { "x-user-role": "admin" },
+        body: {
+          id_card_copy: "",
+          id_card_received: "No",
+          remove_id_card: true,
+        },
+      }),
+      removeRes
+    );
+    assert.equal(removeRes.statusCode, 200);
+    assert.equal(removeRes.body.data.id_card_copy, null);
+    assert.equal(removeRes.body.data.has_id_card, false);
+    assert.equal(removeRes.body.data.id_card_received, "No");
+  });
+
+  it("caps long filenames to avoid VARCHAR(255) overflow and supports filename* multipart headers", () => {
+    const longName = `${"a".repeat(300)}.png`;
+    const safe = sanitizeFileName(longName, "image/png");
+    assert.ok(safe.length <= 200);
+    assert.ok(safe.endsWith(".png"));
+
+    const boundary = "----StarBoundary";
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename*=UTF-8''my%20id%20card.pdf\r\nContent-Type: application/pdf\r\n\r\n`,
+        "utf8"
+      ),
+      PDF_BYTES,
+      Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"),
+    ]);
+    const parsed = parseMultipartFile(body, `multipart/form-data; boundary=${boundary}`);
+    assert.equal(parsed.fileName, "my id card.pdf");
+    assert.equal(parsed.mimeType, "application/pdf");
+    assert.deepEqual(parsed.fileData, PDF_BYTES);
   });
 
   it("handles Data URL parsing cleanly and confirms schema.sql contains guest_id_cards", () => {

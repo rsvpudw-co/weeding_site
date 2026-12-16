@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import pool from "../Db_connection/dbconnection.js";
+import pool, { getIsPgConnected } from "../Db_connection/dbconnection.js";
 import { store, saveGuestsToFile, saveIdCardsToFile } from "../Db_connection/queries.js";
 import { parseDataUrl, validateIdCardBuffer } from "../utils/idCardHelper.js";
 
@@ -40,7 +40,7 @@ export const GuestIdCardModel = {
     );
 
     // 2. Update metadata columns on guests table
-    await pool.query(
+    const updateRes = await pool.query(
       `UPDATE guests SET
         id_card_received = $1,
         id_card_copy = $2,
@@ -59,6 +59,12 @@ export const GuestIdCardModel = {
       ]
     );
 
+    if (getIsPgConnected() && updateRes && Number(updateRes.rowCount) === 0) {
+      const msg = `Guest record "${guestId}" was not found in PostgreSQL guests table when saving ID card.`;
+      console.error(`❌ [GuestIdCardModel.saveForGuest] ${msg}`);
+      throw new Error(msg);
+    }
+
     // 3. Synchronize in-memory store
     const gIdx = (store.guests || []).findIndex((g) => g.id === guestId);
     if (gIdx >= 0) {
@@ -75,8 +81,9 @@ export const GuestIdCardModel = {
     }
 
     const icIdx = (store.guest_id_cards || []).findIndex((ic) => ic.guest_id === guestId);
+    const resolvedCardId = icIdx >= 0 ? store.guest_id_cards[icIdx].id || cardId : cardId;
     const storeEntry = {
-      id: cardId,
+      id: resolvedCardId,
       guest_id: guestId,
       wedding_id: weddingId,
       file_name: validated.fileName,
@@ -94,7 +101,7 @@ export const GuestIdCardModel = {
     saveIdCardsToFile();
 
     return {
-      id: cardId,
+      id: resolvedCardId,
       guest_id: guestId,
       wedding_id: weddingId,
       id_card_copy: storedCopyLabel,

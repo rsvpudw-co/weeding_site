@@ -1,3 +1,4 @@
+
 import express from "express";
 import http from "http";
 import { Server as SocketIOServer } from "socket.io";
@@ -256,10 +257,11 @@ app.use((err, req, res, next) => {
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
   res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept, x-user-role, x-user-id, x-user-wedding-id, x-file-name, *");
   console.error("Unhandled Error:", err);
-  res.status(500).json({
+  const statusCode = Number(err?.status || err?.statusCode) || 500;
+  res.status(statusCode).json({
     success: false,
-    message: "Internal Server Error",
-    error: err.message,
+    message: err?.message || "Internal Server Error",
+    error: err?.message || "Internal Server Error",
   });
 });
 

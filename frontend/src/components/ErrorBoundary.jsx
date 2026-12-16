@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, RefreshCw, Home, ChevronDown, ChevronUp } from "lucide-react";
+import { API_BASE_URL } from "../config/apiConfig";
 
 // Helper to send errors directly to backend terminal
 export const logErrorToTerminal = async (error, extra = {}) => {
@@ -14,7 +15,7 @@ export const logErrorToTerminal = async (error, extra = {}) => {
     };
 
     // Try sending to backend logging endpoint
-    await fetch("http://localhost:5000/api/logs/client-error", {
+    await fetch(`${API_BASE_URL}/logs/client-error`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
