@@ -69,16 +69,18 @@ export const getAuthToken = () => {
 
 const createSessionFallbackToken = (authUser) => {
   if (!authUser) return "";
-  if (authUser.role === "admin") return `mock_admin_${Date.now()}`;
-  if (authUser.role === "call_center") return `mock_callcenter_${Date.now()}`;
-  if (authUser.role === "marriage_client") {
+  const role = String(authUser.role || "").toLowerCase().trim();
+  if (role === "admin") return `mock_admin_${Date.now()}`;
+  if (role === "call_center") return `mock_callcenter_${Date.now()}`;
+  if (role === "marriage_client") {
     return `mock_client_${authUser.wedding_id || "wedding_01"}_${Date.now()}`;
   }
   return `token_${Date.now()}`;
 };
 
 export const getCurrentUserRole = () => {
-  return getCurrentAuthUser()?.role || null;
+  const role = getCurrentAuthUser()?.role;
+  return role ? String(role).toLowerCase().trim() : null;
 };
 
 export const getCurrentUserWeddingId = () => {
@@ -87,6 +89,7 @@ export const getCurrentUserWeddingId = () => {
 
 const buildAuthHeaders = (extra = {}) => {
   const authUser = getCurrentAuthUser();
+  const role = authUser?.role ? String(authUser.role).toLowerCase().trim() : getCurrentUserRole();
   let token = getAuthToken();
   if (!token && authUser) {
     token = createSessionFallbackToken(authUser);
@@ -98,11 +101,52 @@ const buildAuthHeaders = (extra = {}) => {
   }
   const headers = { ...extra };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (authUser?.role) headers["x-user-role"] = authUser.role;
-  else if (!headers["x-user-role"]) headers["x-user-role"] = getCurrentUserRole() || "admin";
+  if (role) headers["x-user-role"] = role;
   if (authUser?.id) headers["x-user-id"] = authUser.id;
   if (authUser?.wedding_id) headers["x-user-wedding-id"] = authUser.wedding_id;
   return headers;
+};
+
+const ensureAdminPermission = (actionLabel = "modify guest records") => {
+  const authUser = getCurrentAuthUser();
+  if (!authUser) {
+    const err = new Error(`Authentication required. Only Admin can ${actionLabel}.`);
+    console.error(`❌ [API Auth] ${err.message}`);
+    throw err;
+  }
+  const role = String(authUser.role || "").toLowerCase().trim();
+  if (role !== "admin") {
+    const err = new Error(
+      role === "call_center"
+        ? `Call Center desk has view-only access. Only Admin can ${actionLabel}.`
+        : `Only Admin can ${actionLabel}.`
+    );
+    console.error(`❌ [API Permission] ${err.message}`, { role });
+    throw err;
+  }
+};
+
+const fetchWithSessionRetry = async (makeUrl, makeOptions) => {
+  let res = await fetch(makeUrl(), makeOptions(buildAuthHeaders()));
+  if (res.status === 401) {
+    const authUser = getCurrentAuthUser();
+    if (authUser) {
+      const refreshedToken = createSessionFallbackToken(authUser);
+      if (refreshedToken) {
+        const retryHeaders = buildAuthHeaders({ Authorization: `Bearer ${refreshedToken}` });
+        const retryRes = await fetch(makeUrl(), makeOptions(retryHeaders));
+        if (retryRes.ok) {
+          try {
+            sessionStorage.setItem("manish_auth_token", refreshedToken);
+          } catch {
+            // ignore storage failure
+          }
+        }
+        res = retryRes;
+      }
+    }
+  }
+  return res;
 };
 
 const parseErrorResponse = async (res, fallbackMessage) => {
@@ -902,52 +946,25 @@ export const api = {
 
   async fetchGuestIdCardBlob(guestId, { signal } = {}) {
     if (!guestId) throw new Error("Guest ID required");
-    const headers = buildAuthHeaders();
-    const url = `${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}`;
+    const makeUrl = () => `${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}`;
 
     let res;
     try {
-      res = await fetch(url, {
+      res = await fetchWithSessionRetry(makeUrl, (headers) => ({
         headers,
         signal,
         cache: "no-store",
-      });
+      }));
     } catch (networkErr) {
       if (networkErr?.name !== "AbortError") {
-        console.error("❌ [fetchGuestIdCardBlob] Network error:", { guestId, url, error: networkErr });
+        console.error("❌ [fetchGuestIdCardBlob] Network error:", { guestId, error: networkErr });
       }
       throw networkErr;
     }
 
-    // Auto-recover once if an older/expired JWT in sessionStorage got 401 while user is logged in
-    if (res.status === 401) {
-      const authUser = getCurrentAuthUser();
-      if (authUser) {
-        const refreshedToken = createSessionFallbackToken(authUser);
-        if (refreshedToken) {
-          const retryHeaders = { ...headers, Authorization: `Bearer ${refreshedToken}` };
-          const retryRes = await fetch(`${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}`, {
-            headers: retryHeaders,
-            signal,
-            cache: "no-store",
-          });
-          if (retryRes.ok) {
-            try {
-              sessionStorage.setItem("manish_auth_token", refreshedToken);
-            } catch {
-              // ignore storage failure
-            }
-            res = retryRes;
-          } else {
-            res = retryRes;
-          }
-        }
-      }
-    }
-
     if (!res.ok) {
       const errInfo = await parseErrorResponse(res, "Unable to load ID card preview.");
-      console.error("❌ [fetchGuestIdCardBlob] Server error:", { guestId, url, ...errInfo });
+      console.error("❌ [fetchGuestIdCardBlob] Server error:", { guestId, url: makeUrl(), ...errInfo });
       if (res.status === 401 || res.status === 403) {
         throw new Error(errInfo.json?.message || "You do not have permission to view this ID card document.");
       }
@@ -965,28 +982,28 @@ export const api = {
   },
 
   async uploadGuestIdCard(guestId, file) {
-    if (getCurrentUserRole() === "call_center") {
-      const err = new Error("Call Center desk has view-only access. Only Super Admin can upload ID cards.");
-      console.error("❌ [uploadGuestIdCard] Permission denied:", err.message);
-      throw err;
-    }
+    ensureAdminPermission("upload or replace guest ID cards");
     if (!guestId || !file) {
       const err = new Error("Guest ID and file are required to upload an ID card.");
       console.error("❌ [uploadGuestIdCard] Missing parameters:", { guestId, hasFile: Boolean(file) });
       throw err;
     }
 
-    const formData = new FormData();
-    formData.append("file", file, file.name || "guest_id_card");
-
     const url = `${API_BASE_URL}/guests/${guestId}/id-card`;
     let res;
     try {
-      res = await fetch(url, {
-        method: "POST",
-        headers: buildAuthHeaders(),
-        body: formData,
-      });
+      res = await fetchWithSessionRetry(
+        () => url,
+        (headers) => {
+          const formData = new FormData();
+          formData.append("file", file, file.name || "guest_id_card");
+          return {
+            method: "POST",
+            headers,
+            body: formData,
+          };
+        }
+      );
     } catch (networkErr) {
       console.error("❌ [uploadGuestIdCard] Network/CORS error while uploading ID card:", {
         guestId,
@@ -1044,18 +1061,17 @@ export const api = {
   },
 
   async deleteGuestIdCard(guestId, markPending = false) {
-    if (getCurrentUserRole() === "call_center") {
-      const err = new Error("Call Center desk has view-only access.");
-      console.error("❌ [deleteGuestIdCard] Permission denied:", err.message);
-      throw err;
-    }
+    ensureAdminPermission("remove guest ID cards");
     const url = `${API_BASE_URL}/guests/${guestId}/id-card?markPending=${markPending ? "true" : "false"}`;
     let res;
     try {
-      res = await fetch(url, {
-        method: "DELETE",
-        headers: buildAuthHeaders(),
-      });
+      res = await fetchWithSessionRetry(
+        () => url,
+        (headers) => ({
+          method: "DELETE",
+          headers,
+        })
+      );
     } catch (networkErr) {
       console.error("❌ [deleteGuestIdCard] Network error:", { guestId, url, error: networkErr });
       throw new Error(`Network error deleting ID card: ${networkErr?.message || networkErr}`, {
@@ -1082,9 +1098,7 @@ export const api = {
   },
 
   async createGuest(guestData) {
-    if (getCurrentUserRole() === "call_center") {
-      throw new Error("Call Center desk has view-only access. Only Super Admin can register new guests.");
-    }
+    ensureAdminPermission("register new guests");
     const { _idCardFile, ...rawFields } = guestData || {};
     delete rawFields._removeIdCard;
     let created = null;
@@ -1161,16 +1175,11 @@ export const api = {
   },
 
   async bulkImportGuests(weddingId, guestList) {
-    if (getCurrentUserRole() === "call_center") {
-      throw new Error("Call Center desk has view-only access. Only Super Admin can import guests.");
-    }
+    ensureAdminPermission("import guests");
     try {
       const res = await fetch(`${API_BASE_URL}/guests/bulk-import`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-role": getCurrentUserRole() || "admin",
-        },
+        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ wedding_id: weddingId, guests: guestList }),
       });
       if (res.ok) {
@@ -1202,9 +1211,7 @@ export const api = {
   },
 
   async updateGuest(id, guestData) {
-    if (getCurrentUserRole() === "call_center") {
-      throw new Error("Call Center desk has view-only access to guest details. Modifications are not permitted.");
-    }
+    ensureAdminPermission("update guest records or change ID cards");
     const { _idCardFile, _removeIdCard, ...rawFields } = guestData || {};
     let cleanSummary = rawFields.last_call_summary;
     if (cleanSummary !== null && cleanSummary !== undefined && rawFields.guest_name) {
@@ -1237,11 +1244,14 @@ export const api = {
     let updated;
     let res;
     try {
-      res = await fetch(url, {
-        method: "PUT",
-        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(cleanGuestData),
-      });
+      res = await fetchWithSessionRetry(
+        () => url,
+        (headers) => ({
+          method: "PUT",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify(cleanGuestData),
+        })
+      );
     } catch (networkErr) {
       console.error("❌ [updateGuest] Network/CORS error saving guest:", {
         guestId: id,
@@ -1298,9 +1308,7 @@ export const api = {
   },
 
   async deleteGuest(id) {
-    if (getCurrentUserRole() === 'call_center') {
-      throw new Error('Call Center desk has view-only access. Only Super Admin can delete guests.');
-    }
+    ensureAdminPermission("delete guests");
     if (!id) return true;
 
     // 1. Purge from local cache immediately

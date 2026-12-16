@@ -26,7 +26,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { api } from "../services/api";
-import { getGuestIdCardMeta, formatBytes, MAX_ID_CARD_FILE_BYTES } from "../utils/idCardUtils";
+import { getGuestIdCardMeta, formatBytes, validateIdCardFile } from "../utils/idCardUtils";
 
 const normalizeRsvp = (status) => {
   if (!status) return "Confirmed";
@@ -232,54 +232,20 @@ export default function GuestModal({
 
   const handleFileProcess = (file) => {
     if (!file) return;
-    const fileName = (file.name || "").toLowerCase();
-    const mime = (file.type || "").toLowerCase();
-    const allowedImageMimes = new Set([
-      "image/jpeg",
-      "image/jpg",
-      "image/png",
-      "image/webp",
-      "image/gif",
-      "image/bmp",
-    ]);
-    const isPdf =
-      mime === "application/pdf" ||
-      mime === "application/x-pdf" ||
-      fileName.endsWith(".pdf");
-    const isImage =
-      allowedImageMimes.has(mime) ||
-      fileName.endsWith(".png") ||
-      fileName.endsWith(".jpg") ||
-      fileName.endsWith(".jpeg") ||
-      fileName.endsWith(".jfif") ||
-      fileName.endsWith(".webp") ||
-      fileName.endsWith(".gif") ||
-      fileName.endsWith(".bmp");
-
-    if (!isPdf && !isImage) {
-      const msg = `Unsupported ID card file format (${file.type || file.name}). Please upload a Photo (JPG, PNG, WEBP, GIF, BMP) or PDF document.`;
-      console.error("❌ [GuestModal] Invalid ID card format:", { fileName: file.name, fileType: file.type, fileSize: file.size });
-      setErrors((prev) => ({ ...prev, id_card: msg }));
-      alert(msg);
+    const validation = validateIdCardFile(file);
+    if (!validation.valid) {
+      console.error("❌ [GuestModal] Invalid ID card selection:", {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        reason: validation.error,
+      });
+      setErrors((prev) => ({ ...prev, id_card: validation.error }));
+      alert(validation.error);
       return;
     }
 
-    if (file.size === 0) {
-      const msg = "Selected ID card file is empty (0 bytes). Please choose a valid document.";
-      console.error("❌ [GuestModal] Empty ID card file:", { fileName: file.name });
-      setErrors((prev) => ({ ...prev, id_card: msg }));
-      alert(msg);
-      return;
-    }
-
-    if (file.size > MAX_ID_CARD_FILE_BYTES) {
-      const msg = "File size is too large (max 20 MB). Please choose a smaller document.";
-      console.error("❌ [GuestModal] ID card exceeds max size:", { fileName: file.name, fileSize: file.size });
-      setErrors((prev) => ({ ...prev, id_card: msg }));
-      alert(msg);
-      return;
-    }
-
+    const { isPdf, isImage, mimeType } = validation;
     revokeObjectUrl();
     const previewUrl = URL.createObjectURL(file);
     objectUrlRef.current = previewUrl;
@@ -293,7 +259,7 @@ export default function GuestModal({
       id_card_copy: previewUrl,
       id_card_received: "Yes",
       id_card_file_name: file.name,
-      id_card_mime_type: mime || (isPdf ? "application/pdf" : "image/jpeg"),
+      id_card_mime_type: mimeType,
       id_card_file_size: file.size,
     }));
 
@@ -845,7 +811,16 @@ export default function GuestModal({
                   </p>
                 </div>
               ) : (
-                <div className="bg-white border border-emerald-200/90 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between gap-3">
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`bg-white border rounded-2xl p-3.5 shadow-2xs flex items-center justify-between gap-3 transition-all ${
+                    isDragging
+                      ? "border-[#FF6574] bg-[#FF6574]/10"
+                      : "border-emerald-200/90"
+                  }`}
+                >
                   <div className="flex items-center gap-3 overflow-hidden">
                     {fileDetails?.preview ? (
                       <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-50">

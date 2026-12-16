@@ -479,4 +479,120 @@ describe("Guest ID Card Photo & PDF Storage", () => {
     assert.equal(updated.id_card_received, "Yes");
     assert.equal(updated.arrival_location, "Jaipur Airport");
   });
+
+  it("allows Admin to change/replace ID cards for any guest across weddings while blocking non-admins and spoofed headers", async () => {
+    const adminToken = signJwt({ id: "user_admin_01", role: "admin", wedding_id: "all" });
+    const scopedAdminToken = signJwt({ id: "user_admin_01", role: "admin", wedding_id: "wedding_01" });
+    const callCenterToken = signJwt({ id: "user_agent_01", role: "call_center", wedding_id: "wedding_01" });
+    const clientToken = signJwt({ id: "marriage_wedding_99", role: "marriage_client", wedding_id: "wedding_99" });
+
+    const otherWeddingGuest = await GuestModel.create({
+      wedding_id: "wedding_99",
+      guest_name: "Any Wedding Guest",
+      side: "Groom",
+    });
+    createdIds.push(otherWeddingGuest.id);
+
+    // Unauthenticated mutation without token or role -> 401
+    const unauthUploadRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: { "content-type": "image/jpeg", "x-file-name": "unauth.jpg" },
+        body: JPEG_BYTES,
+      }),
+      unauthUploadRes
+    );
+    assert.equal(unauthUploadRes.statusCode, 401);
+
+    // Call center with spoofed x-user-role: admin header -> 403
+    const callCenterRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: {
+          authorization: `Bearer ${callCenterToken}`,
+          "x-user-role": "admin",
+          "content-type": "image/jpeg",
+          "x-file-name": "agent_blocked.jpg",
+        },
+        body: JPEG_BYTES,
+      }),
+      callCenterRes
+    );
+    assert.equal(callCenterRes.statusCode, 403);
+
+    // Marriage client -> 403 on upload and delete
+    const clientUploadRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: {
+          authorization: `Bearer ${clientToken}`,
+          "content-type": "image/jpeg",
+          "x-file-name": "client_blocked.jpg",
+        },
+        body: JPEG_BYTES,
+      }),
+      clientUploadRes
+    );
+    assert.equal(clientUploadRes.statusCode, 403);
+
+    const clientDeleteRes = createMockRes();
+    await guestController.deleteGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: { authorization: `Bearer ${clientToken}` },
+      }),
+      clientDeleteRes
+    );
+    assert.equal(clientDeleteRes.statusCode, 403);
+
+    // Admin uploads & replaces ID card on wedding_99 guest using Bearer JWT (even with wedding_01 in token)
+    const adminUploadRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: {
+          authorization: `Bearer ${scopedAdminToken}`,
+          "content-type": "image/jpeg",
+          "x-file-name": "admin_first.jpg",
+        },
+        body: JPEG_BYTES,
+      }),
+      adminUploadRes
+    );
+    assert.equal(adminUploadRes.statusCode, 200);
+    assert.equal(adminUploadRes.body.data.id_card_file_name, "admin_first.jpg");
+
+    const adminReplaceRes = createMockRes();
+    await guestController.uploadGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+          "content-type": "application/pdf",
+          "x-file-name": "admin_replaced.pdf",
+        },
+        body: PDF_BYTES,
+      }),
+      adminReplaceRes
+    );
+    assert.equal(adminReplaceRes.statusCode, 200);
+    assert.equal(adminReplaceRes.body.data.id_card_file_name, "admin_replaced.pdf");
+    assert.equal(adminReplaceRes.body.data.id_card_mime_type, "application/pdf");
+
+    // Admin previews ID card of guest in wedding_99 without wedding restriction
+    const adminPreviewRes = createMockRes();
+    await guestController.getGuestIdCard(
+      createMockReq({
+        params: { id: otherWeddingGuest.id },
+        headers: { authorization: `Bearer ${scopedAdminToken}` },
+      }),
+      adminPreviewRes
+    );
+    assert.equal(adminPreviewRes.statusCode, 200);
+    assert.equal(adminPreviewRes.getHeader("content-type"), "application/pdf");
+    assert.deepEqual(adminPreviewRes.body, PDF_BYTES);
+  });
 });

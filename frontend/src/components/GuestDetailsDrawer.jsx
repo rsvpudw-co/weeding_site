@@ -22,7 +22,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import { getGuestIdCardMeta } from "../utils/idCardUtils";
+import { getGuestIdCardMeta, validateIdCardFile } from "../utils/idCardUtils";
+import { logErrorToTerminal } from "./ErrorBoundary";
 
 export default function GuestDetailsDrawer(props) {
   const { guest, isOpen, initialExpandIdCard = false } = props;
@@ -45,6 +46,8 @@ function GuestDetailsDrawerContent({
   onDelete,
   onOpenCallLogs,
   onOpenQuickWhatsApp,
+  onGuestUpdated,
+  onToast,
 }) {
   const { isViewOnly, canEditGuests, canUpdateCallLogs, canSendWhatsApp } = useAuth();
   const [logsState, setLogsState] = useState({ guestId: null, logs: [] });
@@ -55,6 +58,10 @@ function GuestDetailsDrawerContent({
   );
   const [zoomLevel, setZoomLevel] = useState(1);
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
+  const [uploadingIdCard, setUploadingIdCard] = useState(false);
+  const [removingIdCard, setRemovingIdCard] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState(false);
+  const [idActionError, setIdActionError] = useState("");
   const [previewState, setPreviewState] = useState({
     requestKey: null,
     src: "",
@@ -62,6 +69,96 @@ function GuestDetailsDrawerContent({
     error: "",
   });
   const blobUrlRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const handleQuickIdFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !guest?.id || !canEditGuests) return;
+
+    const validation = validateIdCardFile(file);
+    if (!validation.valid) {
+      console.error("❌ [GuestDetailsDrawer] Invalid ID card file selected:", {
+        guestId: guest.id,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        reason: validation.error,
+      });
+      setIdActionError(validation.error);
+      onToast?.(validation.error, "error");
+      return;
+    }
+
+    setIdActionError("");
+    setConfirmRemoveId(false);
+    setUploadingIdCard(true);
+    try {
+      const updatedGuest = await api.uploadGuestIdCard(guest.id, file);
+      if (onGuestUpdated && updatedGuest) {
+        onGuestUpdated(updatedGuest);
+      }
+      setPreviewRetryKey((k) => k + 1);
+      onToast?.(idCardMeta.hasDocument ? "ID card replaced successfully!" : "ID card uploaded successfully!");
+    } catch (err) {
+      console.error("❌ [GuestDetailsDrawer] Failed to upload/replace ID card:", {
+        guestId: guest.id,
+        fileName: file.name,
+        error: err,
+      });
+      logErrorToTerminal(err, {
+        action: "drawerUploadOrReplaceIdCard",
+        guestId: guest.id,
+        fileName: file.name,
+      });
+      const msg = err?.message || "Failed to save ID card.";
+      setIdActionError(msg);
+      onToast?.(msg, "error");
+    } finally {
+      setUploadingIdCard(false);
+    }
+  };
+
+  const handleQuickRemoveIdCard = async () => {
+    if (!guest?.id || !canEditGuests || removingIdCard) return;
+    setIdActionError("");
+    setRemovingIdCard(true);
+    try {
+      const updatedGuest = await api.deleteGuestIdCard(guest.id, true);
+      revokeBlob();
+      setPreviewState({ requestKey: null, src: "", mime: "", error: "" });
+      setConfirmRemoveId(false);
+      setIsIdPreviewExpanded(false);
+      if (onGuestUpdated) {
+        onGuestUpdated(
+          updatedGuest || {
+            ...guest,
+            id_card_copy: null,
+            id_card_file_name: null,
+            id_card_mime_type: null,
+            id_card_file_size: null,
+            has_id_card: false,
+            id_card_received: "No",
+          }
+        );
+      }
+      onToast?.("ID card removed.");
+    } catch (err) {
+      console.error("❌ [GuestDetailsDrawer] Failed to remove ID card:", {
+        guestId: guest.id,
+        error: err,
+      });
+      logErrorToTerminal(err, {
+        action: "drawerDeleteIdCard",
+        guestId: guest.id,
+      });
+      const msg = err?.message || "Failed to remove ID card.";
+      setIdActionError(msg);
+      onToast?.(msg, "error");
+    } finally {
+      setRemovingIdCard(false);
+    }
+  };
 
   const revokeBlob = () => {
     if (blobUrlRef.current) {
@@ -365,6 +462,15 @@ function GuestDetailsDrawerContent({
 
           {/* ID Card Preview Section */}
           <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-4 space-y-3">
+            {canEditGuests && (
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/jpg,image/gif,image/bmp"
+                onChange={handleQuickIdFileChange}
+                className="hidden"
+              />
+            )}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
                 {isImage ? (
@@ -411,9 +517,65 @@ function GuestDetailsDrawerContent({
                       <span>Save</span>
                     </a>
                   )}
+                  {canEditGuests && (
+                    <button
+                      type="button"
+                      disabled={uploadingIdCard || removingIdCard}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      title="Change or replace guest ID card"
+                    >
+                      <UploadCloud className="w-3 h-3" />
+                      <span>{uploadingIdCard ? "Saving..." : "Replace ID"}</span>
+                    </button>
+                  )}
+                  {canEditGuests && !confirmRemoveId && (
+                    <button
+                      type="button"
+                      disabled={uploadingIdCard || removingIdCard}
+                      onClick={() => setConfirmRemoveId(true)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      title="Remove guest ID card"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
+
+            {canEditGuests && confirmRemoveId && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold text-rose-800">
+                  Remove this guest&apos;s ID card document?
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={removingIdCard}
+                    onClick={handleQuickRemoveIdCard}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {removingIdCard ? "Removing..." : "Confirm Remove"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={removingIdCard}
+                    onClick={() => setConfirmRemoveId(false)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {idActionError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-[11px] font-semibold text-rose-700">
+                {idActionError}
+              </div>
+            )}
 
             {idCardMeta.hasDocument ? (
               <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
@@ -431,7 +593,12 @@ function GuestDetailsDrawerContent({
                   </div>
                 </div>
 
-                {loadingPreview ? (
+                {uploadingIdCard ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 h-44 flex flex-col items-center justify-center gap-2 text-emerald-700">
+                    <div className="w-6 h-6 rounded-full border-2 border-emerald-200 border-t-emerald-600 animate-spin" />
+                    <span className="text-[11px] font-semibold">Uploading replacement ID card...</span>
+                  </div>
+                ) : loadingPreview ? (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 h-44 flex flex-col items-center justify-center gap-2 text-slate-500">
                     <div className="w-6 h-6 rounded-full border-2 border-slate-300 border-t-[#1E3A8A] animate-spin" />
                     <span className="text-[11px] font-medium">Loading ID card preview...</span>
@@ -439,14 +606,26 @@ function GuestDetailsDrawerContent({
                 ) : previewError ? (
                   <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-center space-y-2">
                     <p className="text-xs font-semibold text-rose-700">{previewError}</p>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewRetryKey((k) => k + 1)}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Retry Preview</span>
-                    </button>
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewRetryKey((k) => k + 1)}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Retry Preview</span>
+                      </button>
+                      {canEditGuests && (
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          <UploadCloud className="w-3 h-3" />
+                          <span>Replace ID</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : isImage && (previewSrc || idCardMeta.viewUrl) ? (
                   <button
@@ -509,19 +688,17 @@ function GuestDetailsDrawerContent({
             ) : (
               <div className="bg-white border border-dashed border-slate-300 rounded-xl p-3.5 flex items-center justify-between gap-3">
                 <p className="text-slate-500 text-[11px]">
-                  No ID card photo or PDF attached yet.
+                  {uploadingIdCard ? "Uploading ID card..." : "No ID card photo or PDF attached yet."}
                 </p>
-                {canEditGuests && onEdit && (
+                {canEditGuests && (
                   <button
                     type="button"
-                    onClick={() => {
-                      onClose();
-                      onEdit(guest);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-semibold shrink-0 cursor-pointer"
+                    disabled={uploadingIdCard}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     <UploadCloud className="w-3.5 h-3.5" />
-                    <span>Upload ID</span>
+                    <span>{uploadingIdCard ? "Uploading..." : "Upload ID"}</span>
                   </button>
                 )}
               </div>
@@ -836,6 +1013,19 @@ function GuestDetailsDrawerContent({
                   </a>
                 )}
 
+                {canEditGuests && (
+                  <button
+                    type="button"
+                    disabled={uploadingIdCard || removingIdCard}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    title="Replace guest ID card"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>{uploadingIdCard ? "Uploading..." : "Replace ID"}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setIsIdPreviewExpanded(false)}
@@ -849,11 +1039,18 @@ function GuestDetailsDrawerContent({
             </div>
 
             {/* Lightbox Body */}
-            <div className="flex-1 overflow-auto bg-slate-900/95 flex items-center justify-center p-2 sm:p-4 min-h-[360px]">
-              {loadingPreview ? (
+            <div className="flex-1 overflow-auto bg-slate-900/95 flex flex-col items-center justify-center p-2 sm:p-4 min-h-[360px] gap-3">
+              {idActionError && (
+                <div className="bg-rose-600/90 text-white text-xs font-semibold px-4 py-2 rounded-xl max-w-lg text-center">
+                  {idActionError}
+                </div>
+              )}
+              {uploadingIdCard || loadingPreview ? (
                 <div className="flex flex-col items-center gap-2 text-white/80">
                   <div className="w-8 h-8 rounded-full border-2 border-white/30 border-t-rose-400 animate-spin" />
-                  <span className="text-xs">Loading ID card preview...</span>
+                  <span className="text-xs">
+                    {uploadingIdCard ? "Uploading replacement ID card..." : "Loading ID card preview..."}
+                  </span>
                 </div>
               ) : isImage && (previewSrc || idCardMeta.viewUrl) ? (
                 <img

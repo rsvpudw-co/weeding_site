@@ -13,6 +13,120 @@ const escapeCsvField = (field) => {
   return `"${stringValue}"`;
 };
 
+const QUICK_TOKEN_ROLE_MAP = [
+  { prefix: "mock_admin_", role: "admin" },
+  { prefix: "mock_callcenter_", role: "call_center" },
+  { prefix: "mock_call_center_", role: "call_center" },
+  { prefix: "mock_client_", role: "marriage_client" },
+];
+
+async function resolveCallerContext(req) {
+  const authHeader = String(req.headers.authorization || "");
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  const queryToken = typeof req.query?.token === "string" ? req.query.token.trim() : "";
+  const rawToken = (bearerMatch ? bearerMatch[1].trim() : "") || queryToken;
+  const bearerToken =
+    rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : "";
+
+  const decoded = bearerToken ? verifyJwt(bearerToken) : null;
+  const matchedQuick = !decoded && bearerToken
+    ? QUICK_TOKEN_ROLE_MAP.find((entry) => bearerToken.startsWith(entry.prefix))
+    : null;
+  const isGenericQuickToken = !decoded && Boolean(bearerToken) && bearerToken.startsWith("token_");
+  const isValidQuickToken = Boolean(matchedQuick || isGenericQuickToken);
+
+  const headerRole = String(req.headers["x-user-role"] || "").toLowerCase().trim();
+  const headerUserId = String(req.headers["x-user-id"] || "").trim();
+  const headerWeddingId = String(req.headers["x-user-wedding-id"] || "").trim();
+
+  // Fallback when proxy strips Authorization header or session has verified x-user-id + x-user-role
+  let verifiedHeaderSession = null;
+  if (!decoded && !isValidQuickToken) {
+    if (headerUserId && (headerRole === "admin" || headerRole === "call_center")) {
+      const foundUser = await UserModel.findById(headerUserId).catch(() => null);
+      if (foundUser && String(foundUser.role || "").toLowerCase().trim() === headerRole) {
+        verifiedHeaderSession = foundUser;
+      }
+    } else if (
+      headerRole === "marriage_client" &&
+      headerUserId.startsWith("marriage_") &&
+      headerWeddingId
+    ) {
+      verifiedHeaderSession = {
+        id: headerUserId,
+        role: "marriage_client",
+        wedding_id: headerWeddingId,
+      };
+    }
+  }
+
+  let quickWeddingId = "";
+  if (matchedQuick?.role === "marriage_client") {
+    quickWeddingId = bearerToken
+      .replace(/^mock_client_/, "")
+      .replace(/_\d+$/, "");
+  }
+
+  const resolvedRole = String(
+    decoded?.role ||
+      matchedQuick?.role ||
+      verifiedHeaderSession?.role ||
+      (isGenericQuickToken ? headerRole : "") ||
+      ""
+  )
+    .toLowerCase()
+    .trim();
+
+  const resolvedWeddingId =
+    decoded?.wedding_id ||
+    verifiedHeaderSession?.wedding_id ||
+    quickWeddingId ||
+    headerWeddingId ||
+    "";
+
+  return {
+    isAuthenticated: Boolean(decoded || isValidQuickToken || verifiedHeaderSession),
+    role: resolvedRole,
+    weddingId: resolvedWeddingId,
+    headerRole,
+    hasAuthHeader: Boolean(authHeader),
+    hasUserIdHeader: Boolean(headerUserId),
+  };
+}
+
+async function requireAdminForMutation(req, res, actionLabel = "modify guest records") {
+  const caller = await resolveCallerContext(req);
+  const effectiveRole = caller.role || caller.headerRole;
+
+  if (!caller.isAuthenticated && !effectiveRole) {
+    console.warn(`❌ [AdminGuard] Unauthenticated attempt to ${actionLabel}:`, {
+      guestId: req.params?.id || null,
+      hasAuthHeader: caller.hasAuthHeader,
+    });
+    res.status(401).json({
+      success: false,
+      message: `Authentication required to ${actionLabel}. Only Admin is permitted.`,
+    });
+    return false;
+  }
+
+  if (effectiveRole !== "admin") {
+    console.warn(`❌ [AdminGuard] Forbidden ${actionLabel} by role "${effectiveRole}":`, {
+      guestId: req.params?.id || null,
+    });
+    res.status(403).json({
+      success: false,
+      message:
+        effectiveRole === "call_center"
+          ? `Call center users have view-only access and cannot ${actionLabel}.`
+          : `Only Admin can ${actionLabel}.`,
+    });
+    return false;
+  }
+
+  return true;
+}
+
 export const guestController = {
   // GET /api/guests
   async getGuests(req, res) {
@@ -134,13 +248,7 @@ export const guestController = {
   // POST /api/guests
   async createGuest(req, res) {
     try {
-      const userRole = req.headers["x-user-role"];
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details. They cannot create new guests.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "create guests"))) return;
 
       const { guest_name } = req.body;
       if (!guest_name || guest_name.trim() === "") {
@@ -185,13 +293,7 @@ export const guestController = {
   // POST /api/guests/bulk-import
   async bulkImportGuests(req, res) {
     try {
-      const userRole = req.headers["x-user-role"];
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details. They cannot import guests.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "import guests"))) return;
 
       const { wedding_id = "wedding_01", guests = [] } = req.body;
       if (!Array.isArray(guests) || guests.length === 0) {
@@ -237,13 +339,7 @@ export const guestController = {
   // PUT /api/guests/:id
   async updateGuest(req, res) {
     try {
-      const userRole = req.headers["x-user-role"];
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details. They cannot modify guest records.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "update guest records"))) return;
 
       const { id } = req.params;
       const updatedGuest = await GuestModel.update(id, req.body);
@@ -287,13 +383,7 @@ export const guestController = {
   // DELETE /api/guests/:id
   async deleteGuest(req, res) {
     try {
-      const userRole = req.headers["x-user-role"];
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details. They cannot delete guest records.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "delete guests"))) return;
 
       const { id } = req.params;
       const guest = await GuestModel.getById(id);
@@ -457,16 +547,10 @@ export const guestController = {
   },
 
   // POST/PUT /api/guests/:id/id-card
-  // Stores guest ID card (photo or PDF binary) directly inside PostgreSQL
+  // Stores guest ID card (photo or PDF binary) directly inside PostgreSQL (Admin only, any guest)
   async uploadGuestIdCard(req, res) {
     try {
-      const userRole = String(req.headers["x-user-role"] || "").toLowerCase();
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details. They cannot upload ID cards.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "upload or replace guest ID cards"))) return;
 
       const { id } = req.params;
       const guest = await GuestModel.getById(id);
@@ -530,52 +614,13 @@ export const guestController = {
   // Serves stored photo or PDF binary strictly to authenticated wedding session users
   async getGuestIdCard(req, res) {
     try {
-      const authHeader = String(req.headers.authorization || "");
-      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-      const queryToken = typeof req.query?.token === "string" ? req.query.token.trim() : "";
-      const rawToken = (bearerMatch ? bearerMatch[1].trim() : "") || queryToken;
-      const bearerToken =
-        rawToken && rawToken !== "null" && rawToken !== "undefined" ? rawToken : "";
+      const caller = await resolveCallerContext(req);
 
-      const decoded = bearerToken ? verifyJwt(bearerToken) : null;
-      const isValidQuickToken =
-        !decoded &&
-        Boolean(bearerToken) &&
-        (bearerToken.startsWith("mock_admin_") ||
-          bearerToken.startsWith("mock_callcenter_") ||
-          bearerToken.startsWith("mock_call_center_") ||
-          bearerToken.startsWith("mock_client_") ||
-          bearerToken.startsWith("token_"));
-
-      // Fallback when proxy strips Authorization header or session has verified x-user-id + x-user-role
-      let verifiedHeaderSession = null;
-      if (!decoded && !isValidQuickToken) {
-        const headerRole = String(req.headers["x-user-role"] || "").toLowerCase().trim();
-        const headerUserId = String(req.headers["x-user-id"] || "").trim();
-        const headerWeddingId = String(req.headers["x-user-wedding-id"] || "").trim();
-        if (headerUserId && (headerRole === "admin" || headerRole === "call_center")) {
-          const foundUser = await UserModel.findById(headerUserId).catch(() => null);
-          if (foundUser && String(foundUser.role || "").toLowerCase() === headerRole) {
-            verifiedHeaderSession = foundUser;
-          }
-        } else if (
-          headerRole === "marriage_client" &&
-          headerUserId.startsWith("marriage_") &&
-          headerWeddingId
-        ) {
-          verifiedHeaderSession = {
-            id: headerUserId,
-            role: "marriage_client",
-            wedding_id: headerWeddingId,
-          };
-        }
-      }
-
-      if (!decoded && !isValidQuickToken && !verifiedHeaderSession) {
+      if (!caller.isAuthenticated) {
         console.warn("❌ [getGuestIdCard] Unauthorized preview attempt:", {
           guestId: req.params?.id,
-          hasAuthHeader: Boolean(authHeader),
-          hasUserIdHeader: Boolean(req.headers["x-user-id"]),
+          hasAuthHeader: caller.hasAuthHeader,
+          hasUserIdHeader: caller.hasUserIdHeader,
           roleHeader: req.headers["x-user-role"] || null,
         });
         return res.status(401).json({
@@ -593,17 +638,9 @@ export const guestController = {
         });
       }
 
-      // Enforce wedding scoping for client/call-center sessions
-      const callerRole = String(
-        decoded?.role || verifiedHeaderSession?.role || req.headers["x-user-role"] || ""
-      ).toLowerCase();
-      let callerWeddingId =
-        decoded?.wedding_id || verifiedHeaderSession?.wedding_id || req.headers["x-user-wedding-id"] || "";
-      if (!callerWeddingId && bearerToken.startsWith("mock_client_")) {
-        callerWeddingId = bearerToken
-          .replace(/^mock_client_/, "")
-          .replace(/_\d+$/, "");
-      }
+      // Admin can access ID cards for any guest across all weddings; client/call-center stay scoped
+      const callerRole = caller.role || caller.headerRole;
+      const callerWeddingId = caller.weddingId;
 
       if (
         (callerRole === "marriage_client" || callerRole === "call_center") &&
@@ -652,13 +689,7 @@ export const guestController = {
   // DELETE /api/guests/:id/id-card
   async deleteGuestIdCard(req, res) {
     try {
-      const userRole = String(req.headers["x-user-role"] || "").toLowerCase();
-      if (userRole === "call_center") {
-        return res.status(403).json({
-          success: false,
-          message: "Call center users have view-only access to guest details.",
-        });
-      }
+      if (!(await requireAdminForMutation(req, res, "remove guest ID cards"))) return;
 
       const { id } = req.params;
       const guest = await GuestModel.getById(id);
