@@ -1,5 +1,66 @@
 export const MAX_ID_CARD_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
+const ALLOWED_IMAGE_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/bmp",
+]);
+
+/**
+ * Validate a selected browser File for guest ID card upload/replacement.
+ * Matches backend accepted formats (JPG, PNG, WEBP, GIF, BMP, PDF) and 20 MB limit.
+ */
+export function validateIdCardFile(file) {
+  if (!file) {
+    return { valid: false, error: "No file selected." };
+  }
+  const fileName = String(file.name || "").toLowerCase();
+  const mime = String(file.type || "").toLowerCase();
+
+  const isPdf =
+    mime === "application/pdf" ||
+    mime === "application/x-pdf" ||
+    fileName.endsWith(".pdf");
+  const isImage =
+    ALLOWED_IMAGE_MIMES.has(mime) ||
+    fileName.endsWith(".png") ||
+    fileName.endsWith(".jpg") ||
+    fileName.endsWith(".jpeg") ||
+    fileName.endsWith(".jfif") ||
+    fileName.endsWith(".webp") ||
+    fileName.endsWith(".gif") ||
+    fileName.endsWith(".bmp");
+
+  if (!isPdf && !isImage) {
+    return {
+      valid: false,
+      error: `Unsupported ID card file format (${file.type || file.name}). Please upload a Photo (JPG, PNG, WEBP, GIF, BMP) or PDF document.`,
+    };
+  }
+  if (file.size === 0) {
+    return {
+      valid: false,
+      error: "Selected ID card file is empty (0 bytes). Please choose a valid document.",
+    };
+  }
+  if (file.size > MAX_ID_CARD_FILE_BYTES) {
+    return {
+      valid: false,
+      error: "File size is too large (max 20 MB). Please choose a smaller document.",
+    };
+  }
+
+  return {
+    valid: true,
+    isPdf,
+    isImage,
+    mimeType: mime || (isPdf ? "application/pdf" : "image/jpeg"),
+  };
+}
+
 /**
  * Format bytes as human-readable size
  */

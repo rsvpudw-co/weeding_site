@@ -1559,6 +1559,18 @@ export default function Hero() {
           setWhatsAppModalInitialGuest(guest);
           setIsWhatsAppModalOpen(true);
         }}
+        onGuestUpdated={(updatedGuest) => {
+          if (!updatedGuest?.id) return;
+          setGuests((prev) =>
+            prev.map((g) => (g.id === updatedGuest.id ? { ...g, ...updatedGuest } : g))
+          );
+          setViewingGuest((prev) =>
+            prev && prev.id === updatedGuest.id ? { ...prev, ...updatedGuest } : prev
+          );
+          loadGuests().catch(() => {});
+          loadWeddings().catch(() => {});
+        }}
+        onToast={showToast}
       />
 
       {/* 7. Delete Confirmation Modal */}

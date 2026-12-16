@@ -29,9 +29,10 @@ export const AuthProvider = ({ children }) => {
       const savedUserRaw = sessionStorage.getItem("manish_auth_user");
       if (savedUserRaw) {
         const savedUser = JSON.parse(savedUserRaw);
-        if (savedUser?.role === "admin") return `mock_admin_${Date.now()}`;
-        if (savedUser?.role === "call_center") return `mock_callcenter_${Date.now()}`;
-        if (savedUser?.role === "marriage_client") {
+        const role = String(savedUser?.role || "").toLowerCase().trim();
+        if (role === "admin") return `mock_admin_${Date.now()}`;
+        if (role === "call_center") return `mock_callcenter_${Date.now()}`;
+        if (role === "marriage_client") {
           return `mock_client_${savedUser.wedding_id || "wedding_01"}_${Date.now()}`;
         }
         if (savedUser) return `token_${Date.now()}`;
@@ -125,6 +126,19 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {}
   }, [user?.id]);
 
+  const commitSession = (nextUser, nextToken) => {
+    setUser(nextUser);
+    setToken(nextToken);
+    try {
+      sessionStorage.setItem("manish_auth_user", JSON.stringify(nextUser));
+      sessionStorage.setItem("manish_auth_token", nextToken);
+    } catch {
+      // ignore storage errors in restricted browsing contexts
+    }
+    setIsLoginModalOpen(false);
+    setIsAdminPasswordModalOpen(false);
+  };
+
   const login = async (identifier, password) => {
     // Purge any stale cache to ensure fresh data loads from the database
     try {
@@ -140,12 +154,7 @@ export const AuthProvider = ({ children }) => {
 
     const result = await api.login(identifier, password);
     if (result && result.user) {
-      setUser(result.user);
-      setToken(result.token || `token_${Date.now()}`);
-      sessionStorage.setItem("manish_auth_user", JSON.stringify(result.user));
-      sessionStorage.setItem("manish_auth_token", result.token || `token_${Date.now()}`);
-      setIsLoginModalOpen(false);
-      setIsAdminPasswordModalOpen(false);
+      commitSession(result.user, result.token || `token_${Date.now()}`);
       return result.user;
     }
     throw new Error("Login failed");
@@ -168,10 +177,7 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {}
 
     if (roleType === "admin") {
-      setUser(DEFAULT_USERS.admin);
-      setToken(`mock_admin_${Date.now()}`);
-      setIsLoginModalOpen(false);
-      setIsAdminPasswordModalOpen(false);
+      commitSession(DEFAULT_USERS.admin, `mock_admin_${Date.now()}`);
     } else if (roleType === "call_center") {
       const targetWId = wedding?.id || DEFAULT_USERS.callCenter.wedding_id || "all";
       const callerUser = {
@@ -182,10 +188,7 @@ export const AuthProvider = ({ children }) => {
           ? `${wedding.groom_name} & ${wedding.bride_name}`
           : DEFAULT_USERS.callCenter.assigned_wedding_name || "All Marriages",
       };
-      setUser(callerUser);
-      setToken(`mock_callcenter_${Date.now()}`);
-      setIsLoginModalOpen(false);
-      setIsAdminPasswordModalOpen(false);
+      commitSession(callerUser, `mock_callcenter_${Date.now()}`);
     } else if (roleType === "marriage_client") {
       const targetWedding =
         wedding ||
@@ -209,10 +212,7 @@ export const AuthProvider = ({ children }) => {
         is_view_only: true,
         wedding: targetWedding,
       };
-      setUser(clientUser);
-      setToken(`mock_client_${targetWedding.id}_${Date.now()}`);
-      setIsLoginModalOpen(false);
-      setIsAdminPasswordModalOpen(false);
+      commitSession(clientUser, `mock_client_${targetWedding.id}_${Date.now()}`);
     }
   };
 
@@ -232,14 +232,15 @@ export const AuthProvider = ({ children }) => {
     openLoginModal("admin");
   };
 
-  const isAdmin = user?.role === "admin";
-  const isCallCenter = user?.role === "call_center";
-  const isMarriageClient = user?.role === "marriage_client";
-  const isViewOnly = user?.role === "marriage_client" || Boolean(user?.is_view_only);
+  const normalizedRole = String(user?.role || "").toLowerCase().trim();
+  const isAdmin = normalizedRole === "admin";
+  const isCallCenter = normalizedRole === "call_center";
+  const isMarriageClient = normalizedRole === "marriage_client";
+  const isViewOnly = isMarriageClient || (!isAdmin && Boolean(user?.is_view_only));
   const weddingId = user?.wedding_id || null;
 
   // Granular capability permissions
-  const canEditGuests = isAdmin; // Only Super Admin can add, edit, or delete guest records
+  const canEditGuests = isAdmin; // Only Super Admin can add, edit, replace ID cards, or delete guest records
   const canUpdateCallLogs = isAdmin || isCallCenter; // Call center & Admin can update call logs
   const canSendWhatsApp = isAdmin || isCallCenter; // Call center & Admin can send WhatsApp messages
 
@@ -247,7 +248,7 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         user,
-        role: user?.role || "guest",
+        role: normalizedRole || "guest",
         isAdmin,
         isCallCenter,
         isMarriageClient,

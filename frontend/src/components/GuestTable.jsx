@@ -62,12 +62,31 @@ export default function GuestTable({
 
   const renderIdBadge = (guest, extraClass = "") => {
     const meta = getGuestIdCardMeta(guest);
-    if (!meta.hasDocument) return null;
+    if (!meta.hasDocument) {
+      if (!canEditGuests || !onViewGuest) return null;
+      return (
+        <button
+          type="button"
+          onClick={() => onViewGuest(guest)}
+          title="Upload ID card for this guest"
+          className={`text-[10px] font-semibold text-slate-600 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200/80 hover:border-emerald-200 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer transition-colors ${extraClass}`}
+        >
+          <FileText className="w-2.5 h-2.5" />
+          <span>+ ID</span>
+        </button>
+      );
+    }
     return (
       <button
         type="button"
         onClick={() => onViewGuest && onViewGuest(guest, { expandIdPreview: true })}
-        title={meta.isImage ? "Preview attached ID Photo" : "Preview attached ID PDF document"}
+        title={
+          canEditGuests
+            ? `${meta.isImage ? "Preview or replace attached ID Photo" : "Preview or replace attached ID PDF document"}`
+            : meta.isImage
+            ? "Preview attached ID Photo"
+            : "Preview attached ID PDF document"
+        }
         className={`text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer transition-colors ${extraClass}`}
       >
         {meta.isImage ? (
