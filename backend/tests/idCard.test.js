@@ -1,10 +1,13 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { Readable } from "node:stream";
+import { Readable, PassThrough } from "node:stream";
+import http from "http";
+import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
+import guestRoutes from "../routes/guestRoutes.js";
 import { guestController } from "../controllers/guestController.js";
 import { GuestModel, sanitizeGuestPublicRecord } from "../models/guestModel.js";
 import { GuestIdCardModel } from "../models/guestIdCardModel.js";
@@ -594,5 +597,132 @@ describe("Guest ID Card Photo & PDF Storage", () => {
     assert.equal(adminPreviewRes.statusCode, 200);
     assert.equal(adminPreviewRes.getHeader("content-type"), "application/pdf");
     assert.deepEqual(adminPreviewRes.body, PDF_BYTES);
+  });
+
+  it("handles full Express middleware flow for creating a new guest, uploading ID, replacing, and ?token= preview fallback", async () => {
+    const app = express();
+    app.use(express.json({ limit: "25mb" }));
+    app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+    app.use("/api/guests", guestRoutes);
+
+    const dispatch = (method, url, headers = {}, bodyBuf = null) =>
+      new Promise((resolve, reject) => {
+        const req = new http.IncomingMessage(new PassThrough());
+        req.method = method;
+        req.url = url;
+        req.headers = Object.fromEntries(
+          Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)])
+        );
+        if (bodyBuf) req.headers["content-length"] = String(bodyBuf.length);
+
+        const chunks = [];
+        const res = new http.ServerResponse(req);
+        const origWrite = res.write.bind(res);
+        const origEnd = res.end.bind(res);
+        res.write = (chunk, encoding, cb) => {
+          if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+          return origWrite(chunk, encoding, cb);
+        };
+        res.end = (chunk, encoding, cb) => {
+          if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.getHeaders(),
+            body: Buffer.concat(chunks),
+          });
+          return origEnd(chunk, encoding, cb);
+        };
+
+        app.handle(req, res, reject);
+        if (bodyBuf) req.push(bodyBuf);
+        req.push(null);
+      });
+
+    const createRes = await dispatch(
+      "POST",
+      "/api/guests",
+      {
+        "content-type": "application/json",
+        authorization: `Bearer mock_admin_${Date.now()}`,
+        "x-user-role": "admin",
+        "x-user-id": "user_admin_01",
+      },
+      Buffer.from(
+        JSON.stringify({
+          wedding_id: "wedding_01",
+          guest_name: "New Express Flow Guest",
+          side: "Bride",
+          id_card_received: "No",
+          id_card_copy: null,
+        })
+      )
+    );
+    assert.equal(createRes.statusCode, 201);
+    const createdGuest = JSON.parse(createRes.body.toString("utf8")).data;
+    createdIds.push(createdGuest.id);
+    assert.equal(createdGuest.has_id_card, false);
+
+    // Step 2: Upload initial PNG ID card through rawIdCardParser middleware
+    const b1 = "----WebKitFormBoundaryNewGuest1";
+    const mp1 = Buffer.concat([
+      Buffer.from(
+        `--${b1}\r\nContent-Disposition: form-data; name="file"; filename="aadhaar_front.png"\r\nContent-Type: image/png\r\n\r\n`,
+        "utf8"
+      ),
+      PNG_BYTES,
+      Buffer.from(`\r\n--${b1}--\r\n`, "utf8"),
+    ]);
+    const uploadRes = await dispatch(
+      "POST",
+      `/api/guests/${createdGuest.id}/id-card`,
+      {
+        "content-type": `multipart/form-data; boundary=${b1}`,
+        authorization: `Bearer mock_admin_${Date.now()}`,
+        "x-user-role": "admin",
+        "x-user-id": "user_admin_01",
+      },
+      mp1
+    );
+    assert.equal(uploadRes.statusCode, 200);
+    const uploadedGuest = JSON.parse(uploadRes.body.toString("utf8")).data;
+    assert.equal(uploadedGuest.id_card_received, "Yes");
+    assert.equal(uploadedGuest.has_id_card, true);
+    assert.equal(uploadedGuest.id_card_file_name, "aadhaar_front.png");
+
+    // Step 3: Preview via ?token= query fallback even with no Authorization header (simulating proxy stripping headers)
+    const retryToken = `mock_admin_${Date.now()}`;
+    const previewRes = await dispatch(
+      "GET",
+      `/api/guests/${createdGuest.id}/id-card?_t=${Date.now()}&token=${encodeURIComponent(retryToken)}`
+    );
+    assert.equal(previewRes.statusCode, 200);
+    assert.equal(previewRes.headers["content-type"], "image/png");
+    assert.deepEqual(previewRes.body, PNG_BYTES);
+
+    // Step 4: Replace via PUT /api/guests/:id/id-card with PDF
+    const b2 = "----WebKitFormBoundaryReplacePdf2";
+    const mp2 = Buffer.concat([
+      Buffer.from(
+        `--${b2}\r\nContent-Disposition: form-data; name="file"; filename="passport_full.pdf"\r\nContent-Type: application/pdf\r\n\r\n`,
+        "utf8"
+      ),
+      PDF_BYTES,
+      Buffer.from(`\r\n--${b2}--\r\n`, "utf8"),
+    ]);
+    const replaceRes = await dispatch(
+      "PUT",
+      `/api/guests/${createdGuest.id}/id-card`,
+      {
+        "content-type": `multipart/form-data; boundary=${b2}`,
+        authorization: `Bearer mock_admin_${Date.now()}`,
+        "x-user-role": "admin",
+        "x-user-id": "user_admin_01",
+      },
+      mp2
+    );
+    assert.equal(replaceRes.statusCode, 200);
+    const replacedGuest = JSON.parse(replaceRes.body.toString("utf8")).data;
+    assert.equal(replacedGuest.id_card_mime_type, "application/pdf");
+    assert.equal(replacedGuest.id_card_file_name, "passport_full.pdf");
   });
 });
