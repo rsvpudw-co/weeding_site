@@ -74,6 +74,8 @@ export default function GuestModal({
   const [removeIdCard, setRemoveIdCard] = useState(false);
   const fileInputRef = useRef(null);
   const objectUrlRef = useRef(null);
+  const initSessionRef = useRef("");
+  const userTouchedIdCardRef = useRef(false);
 
   const revokeObjectUrl = () => {
     if (objectUrlRef.current) {
@@ -87,11 +89,26 @@ export default function GuestModal({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) {
+      initSessionRef.current = "";
+      userTouchedIdCardRef.current = false;
+      revokeObjectUrl();
+      return;
+    }
+
+    const sessionKey = initialData ? `edit:${initialData.id}` : `new:${currentWeddingId}`;
+    if (initSessionRef.current === sessionKey) {
+      return;
+    }
+    initSessionRef.current = sessionKey;
+    userTouchedIdCardRef.current = false;
+
     revokeObjectUrl();
     setSelectedIdFile(null);
     setRemoveIdCard(false);
 
     if (initialData) {
+      const meta = getGuestIdCardMeta(initialData);
       setFormData({
         sr_no: initialData.sr_no || "",
         wedding_id: initialData.wedding_id || currentWeddingId,
@@ -109,11 +126,10 @@ export default function GuestModal({
         departure_time: initialData.departure_time || "",
         departure_location: initialData.departure_location || "",
         departure_flight_train_no: initialData.departure_flight_train_no || "",
-        id_card_copy: initialData.id_card_copy || "",
+        id_card_copy: initialData.id_card_copy || (meta.hasDocument ? meta.fileName : ""),
         special_request: initialData.special_request || "",
       });
 
-      const meta = getGuestIdCardMeta(initialData);
       if (meta.hasDocument) {
         setFileDetails({
           name: meta.fileName,
@@ -124,32 +140,6 @@ export default function GuestModal({
           downloadUrl: meta.downloadUrl,
           size: meta.fileSizeLabel,
         });
-
-        if (meta.hasBackendBinary && initialData.id) {
-          const controller = new AbortController();
-          api
-            .fetchGuestIdCardBlob(initialData.id, { signal: controller.signal })
-            .then(({ blobUrl, mimeType }) => {
-              revokeObjectUrl();
-              objectUrlRef.current = blobUrl;
-              const fetchedIsImg = mimeType ? mimeType.startsWith("image/") : meta.isImage;
-              const fetchedIsPdf = mimeType ? mimeType.includes("pdf") : meta.isPdf;
-              setFileDetails((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      preview: fetchedIsImg ? blobUrl : null,
-                      isImage: fetchedIsImg,
-                      isPdf: fetchedIsPdf,
-                      viewUrl: blobUrl,
-                      downloadUrl: blobUrl,
-                    }
-                  : prev
-              );
-            })
-            .catch(() => {});
-          return () => controller.abort();
-        }
       } else {
         setFileDetails(null);
       }
@@ -179,6 +169,53 @@ export default function GuestModal({
     setErrors({});
   }, [initialData, isOpen, nextSrNo, currentWeddingId]);
 
+  const initialGuestId = initialData?.id || "";
+  const initialIdCardMeta = initialData ? getGuestIdCardMeta(initialData) : null;
+  const shouldFetchInitialIdCard = Boolean(
+    isOpen && initialGuestId && initialIdCardMeta?.hasDocument && initialIdCardMeta?.hasBackendBinary
+  );
+  const initialMetaIsImage = Boolean(initialIdCardMeta?.isImage);
+  const initialMetaIsPdf = Boolean(initialIdCardMeta?.isPdf);
+
+  useEffect(() => {
+    if (!shouldFetchInitialIdCard) return undefined;
+
+    const controller = new AbortController();
+    api
+      .fetchGuestIdCardBlob(initialGuestId, { signal: controller.signal })
+      .then(({ blobUrl, mimeType }) => {
+        if (userTouchedIdCardRef.current) {
+          URL.revokeObjectURL(blobUrl);
+          return;
+        }
+        revokeObjectUrl();
+        objectUrlRef.current = blobUrl;
+        const fetchedIsImg = mimeType ? mimeType.startsWith("image/") : initialMetaIsImage;
+        const fetchedIsPdf = mimeType ? mimeType.includes("pdf") : initialMetaIsPdf;
+        setFileDetails((prev) =>
+          prev
+            ? {
+                ...prev,
+                preview: fetchedIsImg ? blobUrl : null,
+                isImage: fetchedIsImg,
+                isPdf: fetchedIsPdf,
+                viewUrl: blobUrl,
+                downloadUrl: blobUrl,
+              }
+            : prev
+        );
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
+        console.error("❌ [GuestModal] Failed to load existing ID card preview:", {
+          guestId: initialGuestId,
+          error: err,
+        });
+      });
+
+    return () => controller.abort();
+  }, [shouldFetchInitialIdCard, initialGuestId, initialMetaIsImage, initialMetaIsPdf]);
+
   if (!isOpen) return null;
 
   const handleChange = (e) => {
@@ -192,39 +229,68 @@ export default function GuestModal({
   const handleFileProcess = (file) => {
     if (!file) return;
     const fileName = (file.name || "").toLowerCase();
+    const mime = (file.type || "").toLowerCase();
+    const allowedImageMimes = new Set([
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/bmp",
+    ]);
     const isPdf =
-      file.type === "application/pdf" ||
-      file.type === "application/x-pdf" ||
+      mime === "application/pdf" ||
+      mime === "application/x-pdf" ||
       fileName.endsWith(".pdf");
     const isImage =
-      (file.type.startsWith("image/") && !file.type.includes("svg")) ||
+      allowedImageMimes.has(mime) ||
       fileName.endsWith(".png") ||
       fileName.endsWith(".jpg") ||
       fileName.endsWith(".jpeg") ||
+      fileName.endsWith(".jfif") ||
       fileName.endsWith(".webp") ||
       fileName.endsWith(".gif") ||
       fileName.endsWith(".bmp");
 
     if (!isPdf && !isImage) {
-      alert("Please upload a valid Photo (JPG, PNG, WEBP, GIF, BMP) or PDF document.");
+      const msg = `Unsupported ID card file format (${file.type || file.name}). Please upload a Photo (JPG, PNG, WEBP, GIF, BMP) or PDF document.`;
+      console.error("❌ [GuestModal] Invalid ID card format:", { fileName: file.name, fileType: file.type, fileSize: file.size });
+      setErrors((prev) => ({ ...prev, id_card: msg }));
+      alert(msg);
+      return;
+    }
+
+    if (file.size === 0) {
+      const msg = "Selected ID card file is empty (0 bytes). Please choose a valid document.";
+      console.error("❌ [GuestModal] Empty ID card file:", { fileName: file.name });
+      setErrors((prev) => ({ ...prev, id_card: msg }));
+      alert(msg);
       return;
     }
 
     if (file.size > MAX_ID_CARD_FILE_BYTES) {
-      alert("File size is too large (max 20 MB). Please choose a smaller document.");
+      const msg = "File size is too large (max 20 MB). Please choose a smaller document.";
+      console.error("❌ [GuestModal] ID card exceeds max size:", { fileName: file.name, fileSize: file.size });
+      setErrors((prev) => ({ ...prev, id_card: msg }));
+      alert(msg);
       return;
     }
 
     revokeObjectUrl();
     const previewUrl = URL.createObjectURL(file);
     objectUrlRef.current = previewUrl;
+    userTouchedIdCardRef.current = true;
 
     setSelectedIdFile(file);
     setRemoveIdCard(false);
+    setErrors((prev) => ({ ...prev, id_card: null }));
     setFormData((prev) => ({
       ...prev,
       id_card_copy: previewUrl,
       id_card_received: "Yes",
+      id_card_file_name: file.name,
+      id_card_mime_type: mime || (isPdf ? "application/pdf" : "image/jpeg"),
+      id_card_file_size: file.size,
     }));
 
     setFileDetails({
@@ -262,19 +328,23 @@ export default function GuestModal({
   const handleFileInputChange = (e) => {
     if (e.target.files && e.target.files.length > 0) {
       handleFileProcess(e.target.files[0]);
+      e.target.value = "";
     }
   };
 
   const handleRemoveFile = () => {
     revokeObjectUrl();
+    userTouchedIdCardRef.current = true;
     setSelectedIdFile(null);
     setRemoveIdCard(true);
+    setErrors((prev) => ({ ...prev, id_card: null }));
     setFormData((prev) => ({
       ...prev,
       id_card_copy: "",
-      id_card_file_name: "",
-      id_card_mime_type: "",
-      id_card_file_size: "",
+      id_card_received: "No",
+      id_card_file_name: null,
+      id_card_mime_type: null,
+      id_card_file_size: null,
     }));
     setFileDetails(null);
     if (fileInputRef.current) {
@@ -286,6 +356,7 @@ export default function GuestModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const newErrors = {};
     if (!formData.guest_name || formData.guest_name.trim() === "") {
       newErrors.guest_name = "Guest name is required";
@@ -748,7 +819,7 @@ export default function GuestModal({
                 className="hidden"
               />
 
-              {!formData.id_card_copy ? (
+              {!(formData.id_card_copy || fileDetails) ? (
                 <div
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
@@ -827,6 +898,9 @@ export default function GuestModal({
                     </button>
                   </div>
                 </div>
+              )}
+              {errors.id_card && (
+                <p className="text-[11px] text-rose-600 mt-1.5 font-medium">{errors.id_card}</p>
               )}
             </div>
 

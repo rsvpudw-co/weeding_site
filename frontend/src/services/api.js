@@ -73,6 +73,47 @@ export const getCurrentUserWeddingId = () => {
   return getCurrentAuthUser()?.wedding_id || null;
 };
 
+const buildAuthHeaders = (extra = {}) => {
+  const token = getAuthToken();
+  const authUser = getCurrentAuthUser();
+  const headers = { ...extra };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (authUser?.role) headers["x-user-role"] = authUser.role;
+  else if (!headers["x-user-role"]) headers["x-user-role"] = getCurrentUserRole() || "admin";
+  if (authUser?.id) headers["x-user-id"] = authUser.id;
+  if (authUser?.wedding_id) headers["x-user-wedding-id"] = authUser.wedding_id;
+  return headers;
+};
+
+const parseErrorResponse = async (res, fallbackMessage) => {
+  const rawText = await res.text().catch(() => "");
+  let json = null;
+  try {
+    json = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    json = null;
+  }
+  const primary = json?.message ? String(json.message) : "";
+  const detail = json?.error ? String(json.error) : "";
+  let message = fallbackMessage;
+  if (primary && detail && !primary.includes(detail)) {
+    message = `${primary} (${detail})`;
+  } else if (primary || detail) {
+    message = primary || detail;
+  } else if (rawText && rawText.trim()) {
+    const cleanText = rawText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+    if (cleanText) message = `${fallbackMessage} (HTTP ${res.status}: ${cleanText})`;
+  } else if (res.status) {
+    message = `${fallbackMessage} (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""})`;
+  }
+  return {
+    message,
+    status: res.status,
+    json,
+    rawText: rawText.slice(0, 500),
+  };
+};
+
 // Initial seed / fallback weddings (Empty by default)
 const INITIAL_FALLBACK_WEDDINGS = [];
 
@@ -841,26 +882,33 @@ export const api = {
 
   async fetchGuestIdCardBlob(guestId, { signal } = {}) {
     if (!guestId) throw new Error("Guest ID required");
-    const token = getAuthToken();
-    const authUser = getCurrentAuthUser();
-    const headers = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    if (authUser?.role) headers["x-user-role"] = authUser.role;
-    if (authUser?.id) headers["x-user-id"] = authUser.id;
-    if (authUser?.wedding_id) headers["x-user-wedding-id"] = authUser.wedding_id;
+    const headers = buildAuthHeaders();
+    const url = `${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}`;
 
-    const res = await fetch(`${API_BASE_URL}/guests/${guestId}/id-card`, {
-      headers,
-      signal,
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        headers,
+        signal,
+        cache: "no-store",
+      });
+    } catch (networkErr) {
+      if (networkErr?.name !== "AbortError") {
+        console.error("❌ [fetchGuestIdCardBlob] Network error:", { guestId, url, error: networkErr });
+      }
+      throw networkErr;
+    }
+
     if (!res.ok) {
+      const errInfo = await parseErrorResponse(res, "Unable to load ID card preview.");
+      console.error("❌ [fetchGuestIdCardBlob] Server error:", { guestId, url, ...errInfo });
       if (res.status === 401 || res.status === 403) {
-        throw new Error("You do not have permission to view this ID card document.");
+        throw new Error(errInfo.json?.message || "You do not have permission to view this ID card document.");
       }
       if (res.status === 404) {
-        throw new Error("ID card document not found.");
+        throw new Error(errInfo.json?.message || "ID card document not found.");
       }
-      throw new Error("Unable to load ID card preview.");
+      throw new Error(errInfo.message);
     }
     const blob = await res.blob();
     return {
@@ -872,29 +920,70 @@ export const api = {
 
   async uploadGuestIdCard(guestId, file) {
     if (getCurrentUserRole() === "call_center") {
-      throw new Error("Call Center desk has view-only access. Only Super Admin can upload ID cards.");
+      const err = new Error("Call Center desk has view-only access. Only Super Admin can upload ID cards.");
+      console.error("❌ [uploadGuestIdCard] Permission denied:", err.message);
+      throw err;
     }
     if (!guestId || !file) {
-      throw new Error("Guest ID and file are required to upload an ID card.");
+      const err = new Error("Guest ID and file are required to upload an ID card.");
+      console.error("❌ [uploadGuestIdCard] Missing parameters:", { guestId, hasFile: Boolean(file) });
+      throw err;
     }
 
     const formData = new FormData();
     formData.append("file", file, file.name || "guest_id_card");
 
-    const res = await fetch(`${API_BASE_URL}/guests/${guestId}/id-card`, {
-      method: "POST",
-      headers: {
-        "x-user-role": getCurrentUserRole() || "admin",
-      },
-      body: formData,
-    });
-
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json.message || "Failed to store ID card in PostgreSQL database.");
+    const url = `${API_BASE_URL}/guests/${guestId}/id-card`;
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: formData,
+      });
+    } catch (networkErr) {
+      console.error("❌ [uploadGuestIdCard] Network/CORS error while uploading ID card:", {
+        guestId,
+        url,
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type,
+        error: networkErr,
+      });
+      throw new Error(`Network error uploading ID card (${file.name}): ${networkErr?.message || networkErr}`, {
+        cause: networkErr,
+      });
     }
 
-    const updatedGuest = json.data ? sanitizeGuestRecord(json.data) : null;
+    if (!res.ok) {
+      const errInfo = await parseErrorResponse(res, "Failed to store ID card in PostgreSQL database.");
+      console.error("❌ [uploadGuestIdCard] Server rejected ID card upload:", {
+        guestId,
+        url,
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type,
+        status: errInfo.status,
+        message: errInfo.message,
+        response: errInfo.json || errInfo.rawText,
+      });
+      throw new Error(errInfo.message);
+    }
+
+    const json = await res.json().catch(() => ({}));
+    if (!json.success || !json.data) {
+      const err = new Error(json.message || "Server returned an unexpected response while saving ID card.");
+      console.error("❌ [uploadGuestIdCard] Unexpected response payload:", { guestId, url, json });
+      throw err;
+    }
+
+    const updatedGuest = sanitizeGuestRecord(json.data);
+    if (!updatedGuest.has_id_card && !updatedGuest.id_card_copy && !updatedGuest.id_card_file_name) {
+      const err = new Error("ID card upload did not persist on the guest record.");
+      console.error("❌ [uploadGuestIdCard] Returned guest missing ID card metadata:", { guestId, updatedGuest });
+      throw err;
+    }
+
     if (updatedGuest) {
       const list = getCachedGuests();
       const idx = list.findIndex((g) => g.id === guestId);
@@ -910,18 +999,30 @@ export const api = {
 
   async deleteGuestIdCard(guestId, markPending = false) {
     if (getCurrentUserRole() === "call_center") {
-      throw new Error("Call Center desk has view-only access.");
+      const err = new Error("Call Center desk has view-only access.");
+      console.error("❌ [deleteGuestIdCard] Permission denied:", err.message);
+      throw err;
     }
-    const res = await fetch(`${API_BASE_URL}/guests/${guestId}/id-card?markPending=${markPending ? "true" : "false"}`, {
-      method: "DELETE",
-      headers: {
-        "x-user-role": getCurrentUserRole() || "admin",
-      },
-    });
-    const json = await res.json().catch(() => ({}));
+    const url = `${API_BASE_URL}/guests/${guestId}/id-card?markPending=${markPending ? "true" : "false"}`;
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "DELETE",
+        headers: buildAuthHeaders(),
+      });
+    } catch (networkErr) {
+      console.error("❌ [deleteGuestIdCard] Network error:", { guestId, url, error: networkErr });
+      throw new Error(`Network error deleting ID card: ${networkErr?.message || networkErr}`, {
+        cause: networkErr,
+      });
+    }
+
     if (!res.ok) {
-      throw new Error(json.message || "Failed to delete ID card.");
+      const errInfo = await parseErrorResponse(res, "Failed to delete ID card.");
+      console.error("❌ [deleteGuestIdCard] Server error:", { guestId, url, ...errInfo });
+      throw new Error(errInfo.message);
     }
+    const json = await res.json().catch(() => ({}));
     const updatedGuest = json.data ? sanitizeGuestRecord(json.data) : null;
     if (updatedGuest) {
       const list = getCachedGuests();
@@ -938,14 +1039,18 @@ export const api = {
     if (getCurrentUserRole() === "call_center") {
       throw new Error("Call Center desk has view-only access. Only Super Admin can register new guests.");
     }
-    const { _idCardFile, _removeIdCard, ...rawFields } = guestData || {};
+    const { _idCardFile, ...rawFields } = guestData || {};
+    delete rawFields._removeIdCard;
     let created = null;
     const cleanGuestData = {
       ...rawFields,
       id_card_copy: _idCardFile || (rawFields.id_card_copy && String(rawFields.id_card_copy).startsWith("blob:"))
         ? null
         : rawFields.id_card_copy,
-      id_card_received: _idCardFile ? "Yes" : (rawFields.id_card_received || "No"),
+      id_card_file_name: _idCardFile ? null : rawFields.id_card_file_name,
+      id_card_mime_type: _idCardFile ? null : rawFields.id_card_mime_type,
+      id_card_file_size: _idCardFile ? null : rawFields.id_card_file_size,
+      id_card_received: _idCardFile ? "No" : (rawFields.id_card_received || "No"),
       call_count: rawFields.call_count !== undefined && !isNaN(Number(rawFields.call_count)) ? Number(rawFields.call_count) : 0,
       call_status: rawFields.call_status && isNaN(Number(rawFields.call_status)) ? rawFields.call_status : "Not Called",
       last_call_summary:
@@ -954,13 +1059,11 @@ export const api = {
           ? rawFields.last_call_summary
           : null,
     };
+    const url = `${API_BASE_URL}/guests`;
     try {
-      const res = await fetch(`${API_BASE_URL}/guests`, {
+      const res = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-role": getCurrentUserRole() || "admin",
-        },
+        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(cleanGuestData),
       });
       if (res.ok) {
@@ -968,12 +1071,17 @@ export const api = {
         if (json.success && json.data) {
           created = sanitizeGuestRecord(json.data);
         }
-      } else if (_idCardFile) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || "Failed to save guest record before uploading ID card.");
+      } else {
+        const errInfo = await parseErrorResponse(res, "Failed to save guest record.");
+        console.error("❌ [createGuest] Server error:", { url, ...errInfo });
+        throw new Error(errInfo.message);
       }
     } catch (e) {
-      if (_idCardFile) throw e;
+      if (_idCardFile || e?.message?.startsWith("Failed to save")) {
+        console.error("❌ [createGuest] Error creating guest:", e);
+        throw e;
+      }
+      console.warn("API createGuest fetch notice:", e);
     }
 
     if (created && _idCardFile) {
@@ -1060,41 +1168,65 @@ export const api = {
         cleanSummary = null;
       }
     }
+    const isReplacingWithFile = Boolean(_idCardFile);
+    const isRemovingFile = Boolean(_removeIdCard && !_idCardFile);
     const cleanGuestData = {
       ...rawFields,
-      id_card_copy:
-        _removeIdCard && !_idCardFile
-          ? ""
-          : _idCardFile || (rawFields.id_card_copy && String(rawFields.id_card_copy).startsWith("blob:"))
-          ? undefined
-          : rawFields.id_card_copy,
-      remove_id_card: Boolean(_removeIdCard && !_idCardFile),
-      id_card_received: _idCardFile ? "Yes" : rawFields.id_card_received,
+      id_card_copy: isRemovingFile
+        ? ""
+        : isReplacingWithFile || (rawFields.id_card_copy && String(rawFields.id_card_copy).startsWith("blob:"))
+        ? undefined
+        : rawFields.id_card_copy,
+      id_card_file_name: isRemovingFile ? null : isReplacingWithFile ? undefined : rawFields.id_card_file_name,
+      id_card_mime_type: isRemovingFile ? null : isReplacingWithFile ? undefined : rawFields.id_card_mime_type,
+      id_card_file_size: isRemovingFile ? null : isReplacingWithFile ? undefined : rawFields.id_card_file_size,
+      has_id_card: isRemovingFile ? false : isReplacingWithFile ? undefined : rawFields.has_id_card,
+      remove_id_card: isRemovingFile,
+      // Do not flip id_card_received to "Yes" before the file upload actually succeeds
+      id_card_received: isReplacingWithFile ? undefined : rawFields.id_card_received,
       last_call_summary: cleanSummary !== undefined ? cleanSummary : null,
     };
 
-    let updated = null;
+    const url = `${API_BASE_URL}/guests/${id}`;
+    let updated;
+    let res;
     try {
-      const res = await fetch(`${API_BASE_URL}/guests/${id}`, {
+      res = await fetch(url, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-role": getCurrentUserRole() || "admin",
-        },
+        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(cleanGuestData),
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          updated = sanitizeGuestRecord(json.data);
-        }
-      } else if (_idCardFile) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || "Failed to save guest record before uploading ID card.");
+    } catch (networkErr) {
+      console.error("❌ [updateGuest] Network/CORS error saving guest:", {
+        guestId: id,
+        url,
+        hasNewIdCard: isReplacingWithFile,
+        removeIdCard: isRemovingFile,
+        error: networkErr,
+      });
+      throw new Error(`Network error while saving guest updates: ${networkErr?.message || networkErr}`, {
+        cause: networkErr,
+      });
+    }
+
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (!json.success || !json.data) {
+        const err = new Error(json.message || "Unexpected server response while updating guest.");
+        console.error("❌ [updateGuest] Invalid success payload:", { guestId: id, url, json });
+        throw err;
       }
-    } catch (e) {
-      if (_idCardFile) throw e;
-      console.warn("API updateGuest fetch notice:", e);
+      updated = sanitizeGuestRecord(json.data);
+    } else {
+      const errInfo = await parseErrorResponse(res, "Failed to update guest record.");
+      console.error("❌ [updateGuest] Server error updating guest:", {
+        guestId: id,
+        url,
+        hasNewIdCard: isReplacingWithFile,
+        removeIdCard: isRemovingFile,
+        ...errInfo,
+      });
+      throw new Error(errInfo.message);
     }
 
     if (_idCardFile) {
@@ -1105,8 +1237,7 @@ export const api = {
     try {
       const list = getCachedGuests();
       const idx = list.findIndex((g) => g.id === id);
-      const fallbackGuest = sanitizeGuestRecord({ ...cleanGuestData, id });
-      const finalGuest = updated || fallbackGuest;
+      const finalGuest = updated || sanitizeGuestRecord({ ...cleanGuestData, id });
       if (idx !== -1) {
         list[idx] = { ...list[idx], ...finalGuest };
       } else {

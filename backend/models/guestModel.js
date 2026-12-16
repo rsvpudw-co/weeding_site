@@ -18,7 +18,7 @@ export function sanitizeGuestPublicRecord(guest) {
   const hasIdCardBinary = isInternalEndpoint || hasStoredMime || hasDataUri;
 
   if (!isInternalEndpoint) {
-    return hasStoredMime || hasDataUri ? { ...guest, has_id_card: true } : guest;
+    return { ...guest, has_id_card: Boolean(hasIdCardBinary) };
   }
 
   const isImg = String(guest.id_card_mime_type || "").toLowerCase().startsWith("image/");
@@ -913,9 +913,14 @@ export const GuestModel = {
     const inlineDataUrl = isNewInlineUpload
       ? parseDataUrl(rawIdCard, data.id_card_file_name || `${data.guest_name || existing.guest_name || "Guest"}_ID_Card`)
       : null;
+    if (isNewInlineUpload && !inlineDataUrl) {
+      throw new Error("Invalid base64 Data URL for ID card.");
+    }
     const shouldDeleteIdCard =
       data.remove_id_card === true ||
-      (rawIdCard !== undefined && (rawIdCard === "" || rawIdCard === null) && Boolean(existing.id_card_copy));
+      (rawIdCard !== undefined &&
+        (rawIdCard === "" || rawIdCard === null) &&
+        Boolean(existing.id_card_copy || existing.id_card_mime_type || existing.has_id_card));
 
     // Clean and validate every single field strictly according to schema
     const cleanRecord = {
@@ -1083,7 +1088,8 @@ export const GuestModel = {
 
       await pool.query(query, values);
     } catch (poolErr) {
-      console.warn("Pool query update notice:", poolErr.message);
+      console.error("❌ [GuestModel.update] Database update failed:", poolErr.message);
+      throw poolErr;
     }
 
     if (inlineDataUrl) {

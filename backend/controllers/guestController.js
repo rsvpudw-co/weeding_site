@@ -275,10 +275,10 @@ export const guestController = {
         data: updatedGuest,
       });
     } catch (error) {
-      console.error("Error updating guest:", error);
+      console.error("❌ [updateGuest] Error updating guest:", error);
       res.status(500).json({
         success: false,
-        message: "Failed to update guest",
+        message: error.message ? `Failed to update guest: ${error.message}` : "Failed to update guest",
         error: error.message,
       });
     }
@@ -471,6 +471,7 @@ export const guestController = {
       const { id } = req.params;
       const guest = await GuestModel.getById(id);
       if (!guest) {
+        console.error(`❌ [uploadGuestIdCard] Guest not found: ${id}`);
         return res.status(404).json({
           success: false,
           message: `Guest with ID ${id} not found`,
@@ -481,6 +482,7 @@ export const guestController = {
       try {
         parsedFile = extractIdCardFromRequest(req);
       } catch (validationErr) {
+        console.error(`❌ [uploadGuestIdCard] Validation failed for guest ${id}:`, validationErr.message);
         return res.status(400).json({
           success: false,
           message: validationErr.message || "Invalid ID card file upload",
@@ -496,6 +498,12 @@ export const guestController = {
 
       const updatedGuest = await GuestModel.getById(id);
 
+      if (updatedGuest?.wedding_id) {
+        GoogleSheetsService.updateGuestRowInSheet(updatedGuest.wedding_id, updatedGuest).catch((e) =>
+          console.warn("Auto Google Sheet sync note on ID card upload:", e.message)
+        );
+      }
+
       const io = req.app.get("io");
       broadcastDataChange(io, {
         event: "guests_updated",
@@ -509,10 +517,10 @@ export const guestController = {
         data: updatedGuest,
       });
     } catch (error) {
-      console.error("Error uploading guest ID card:", error);
+      console.error("❌ [uploadGuestIdCard] Error storing guest ID card:", error);
       res.status(500).json({
         success: false,
-        message: "Failed to store guest ID card",
+        message: error.message ? `Failed to store guest ID card: ${error.message}` : "Failed to store guest ID card",
         error: error.message,
       });
     }
@@ -594,7 +602,8 @@ export const guestController = {
         "Content-Disposition",
         `${disposition}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
       );
-      res.setHeader("Cache-Control", "private, max-age=300");
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.setHeader("Pragma", "no-cache");
       res.status(200).send(card.file_data);
     } catch (error) {
       console.error("Error fetching guest ID card:", error);
@@ -645,10 +654,10 @@ export const guestController = {
         data: updatedGuest,
       });
     } catch (error) {
-      console.error("Error deleting guest ID card:", error);
+      console.error("❌ [deleteGuestIdCard] Error deleting guest ID card:", error);
       res.status(500).json({
         success: false,
-        message: "Failed to delete guest ID card",
+        message: error.message ? `Failed to delete guest ID card: ${error.message}` : "Failed to delete guest ID card",
         error: error.message,
       });
     }

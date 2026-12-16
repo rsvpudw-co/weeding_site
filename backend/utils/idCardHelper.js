@@ -40,10 +40,16 @@ const EXT_TO_MIME = {
 export function sanitizeFileName(rawName, mimeType = "application/octet-stream") {
   const extFromMime = MIME_TO_EXT[mimeType] || "bin";
   const baseRaw = path.basename(String(rawName || `guest_id_card.${extFromMime}`));
-  const cleaned = baseRaw.replace(/[^\w.\-() ]+/g, "_").trim() || `guest_id_card.${extFromMime}`;
+  let cleaned = baseRaw.replace(/[^\w.\-() ]+/g, "_").trim() || `guest_id_card.${extFromMime}`;
   const currentExt = path.extname(cleaned).toLowerCase();
   if (!currentExt || !EXT_TO_MIME[currentExt]) {
-    return `${cleaned}.${extFromMime}`;
+    cleaned = `${cleaned}.${extFromMime}`;
+  }
+  const finalExt = path.extname(cleaned);
+  const maxLen = 200;
+  if (cleaned.length > maxLen) {
+    const stem = cleaned.slice(0, Math.max(1, maxLen - finalExt.length));
+    cleaned = `${stem}${finalExt}`;
   }
   return cleaned;
 }
@@ -54,8 +60,11 @@ export function sanitizeFileName(rawName, mimeType = "application/octet-stream")
 export function detectMimeFromBuffer(buf, declaredMime = "", fileName = "") {
   if (!Buffer.isBuffer(buf) || buf.length < 4) return null;
 
-  // PDF: %PDF
-  if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) {
+  // PDF: %PDF (at start or within first 1024 bytes after BOM/whitespace)
+  if (
+    (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) ||
+    buf.subarray(0, Math.min(buf.length, 1024)).indexOf(Buffer.from("%PDF-")) !== -1
+  ) {
     return "application/pdf";
   }
   // JPEG: FF D8 FF
@@ -186,15 +195,19 @@ export function parseMultipartFile(rawBuffer, contentTypeHeader = "") {
 
     if (headerEnd !== -1) {
       const headersText = partBuf.subarray(0, headerEnd).toString("utf8");
-      const filenameMatch = headersText.match(/filename="([^"]*)"/i);
-      const nameMatch = headersText.match(/name="([^"]*)"/i);
+      const filenameStarMatch = headersText.match(/filename\*=(?:UTF-8''|utf-8'')([^;\r\n]+)/i);
+      const filenameQuotedMatch = headersText.match(/filename="([^"]*)"/i);
+      const filenameUnquotedMatch = headersText.match(/filename=([^;\r\n"]+)/i);
+      const nameMatch = headersText.match(/name="([^"]*)"/i) || headersText.match(/name=([^;\r\n"]+)/i);
       const mimeMatch = headersText.match(/content-type:\s*([^\r\n;]+)/i);
+      const rawFileName = filenameStarMatch?.[1] || filenameQuotedMatch?.[1] || filenameUnquotedMatch?.[1];
+      const fieldName = String(nameMatch?.[1] || "").trim().toLowerCase();
 
-      if (filenameMatch || (nameMatch && ["file", "id_card", "id_card_copy", "document"].includes(nameMatch[1]))) {
+      if (rawFileName !== undefined || ["file", "id_card", "id_card_copy", "document", "idcard"].includes(fieldName)) {
         const bodyBuf = partBuf.subarray(headerEnd + sepLen);
         if (bodyBuf.length > 0) {
-          const decodedName = filenameMatch?.[1]
-            ? decodeSafeUriComponent(filenameMatch[1])
+          const decodedName = rawFileName
+            ? decodeSafeUriComponent(rawFileName.trim())
             : "guest_id_card";
           return validateIdCardBuffer(bodyBuf, mimeMatch?.[1] || "", decodedName);
         }
@@ -229,6 +242,11 @@ export function extractIdCardFromRequest(req) {
 
   // 1. Multipart form-data Buffer
   if (contentType.includes("multipart/form-data")) {
+    if (!Buffer.isBuffer(req.body)) {
+      throw new Error(
+        `Multipart upload body was not received as binary Buffer (received ${typeof req.body}). Check request size or middleware.`
+      );
+    }
     const parsed = parseMultipartFile(req.body, req.headers["content-type"]);
     if (!parsed) {
       throw new Error("No ID card file found in multipart upload.");
