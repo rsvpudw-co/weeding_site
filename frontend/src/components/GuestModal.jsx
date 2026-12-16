@@ -211,6 +211,10 @@ export default function GuestModal({
           guestId: initialGuestId,
           error: err,
         });
+        setErrors((prev) => ({
+          ...prev,
+          id_card_preview: err?.message || "Preview could not be loaded. You can still replace or remove the file.",
+        }));
       });
 
     return () => controller.abort();
@@ -283,7 +287,7 @@ export default function GuestModal({
 
     setSelectedIdFile(file);
     setRemoveIdCard(false);
-    setErrors((prev) => ({ ...prev, id_card: null }));
+    setErrors((prev) => ({ ...prev, id_card: null, id_card_preview: null }));
     setFormData((prev) => ({
       ...prev,
       id_card_copy: previewUrl,
@@ -337,7 +341,7 @@ export default function GuestModal({
     userTouchedIdCardRef.current = true;
     setSelectedIdFile(null);
     setRemoveIdCard(true);
-    setErrors((prev) => ({ ...prev, id_card: null }));
+    setErrors((prev) => ({ ...prev, id_card: null, id_card_preview: null }));
     setFormData((prev) => ({
       ...prev,
       id_card_copy: "",
@@ -901,6 +905,9 @@ export default function GuestModal({
               )}
               {errors.id_card && (
                 <p className="text-[11px] text-rose-600 mt-1.5 font-medium">{errors.id_card}</p>
+              )}
+              {!errors.id_card && errors.id_card_preview && (
+                <p className="text-[11px] text-amber-700 mt-1.5 font-medium">{errors.id_card_preview}</p>
               )}
             </div>
 

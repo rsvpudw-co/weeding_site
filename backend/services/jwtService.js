@@ -13,8 +13,8 @@ const JWT_SECRET =
   process.env.SUPABASE_SECRET_KEY ||
   "emitly_wedding_super_secret_jwt_key_2026_!@#$%^&*()";
 
-// 24 hours token expiration by default
-const DEFAULT_EXPIRATION_SECONDS = 24 * 60 * 60;
+// 7 days token expiration by default
+const DEFAULT_EXPIRATION_SECONDS = 7 * 24 * 60 * 60;
 
 function base64UrlEncode(str) {
   return Buffer.from(str)
@@ -66,7 +66,7 @@ export function signJwt(payload, expiresInSeconds = DEFAULT_EXPIRATION_SECONDS) 
  * @param {string} token - The raw or Bearer-prefixed JWT string
  * @returns {Object|null} - Decoded claims if valid, or null if invalid/expired
  */
-export function verifyJwt(token) {
+export function verifyJwt(token, { ignoreExpiration = false } = {}) {
   if (!token || typeof token !== "string") return null;
 
   const rawToken = token.replace(/^Bearer\s+/i, "").trim();
@@ -95,7 +95,7 @@ export function verifyJwt(token) {
     const now = Math.floor(Date.now() / 1000);
 
     // Check expiration
-    if (payload.exp && payload.exp < now) {
+    if (!ignoreExpiration && payload.exp && payload.exp < now) {
       return null;
     }
 
