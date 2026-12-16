@@ -127,14 +127,14 @@ const ensureAdminPermission = (actionLabel = "modify guest records") => {
 };
 
 const fetchWithSessionRetry = async (makeUrl, makeOptions) => {
-  let res = await fetch(makeUrl(), makeOptions(buildAuthHeaders()));
+  let res = await fetch(makeUrl(false, ""), makeOptions(buildAuthHeaders()));
   if (res.status === 401) {
     const authUser = getCurrentAuthUser();
     if (authUser) {
       const refreshedToken = createSessionFallbackToken(authUser);
       if (refreshedToken) {
         const retryHeaders = buildAuthHeaders({ Authorization: `Bearer ${refreshedToken}` });
-        const retryRes = await fetch(makeUrl(), makeOptions(retryHeaders));
+        const retryRes = await fetch(makeUrl(true, refreshedToken), makeOptions(retryHeaders));
         if (retryRes.ok) {
           try {
             sessionStorage.setItem("manish_auth_token", refreshedToken);
@@ -946,7 +946,10 @@ export const api = {
 
   async fetchGuestIdCardBlob(guestId, { signal } = {}) {
     if (!guestId) throw new Error("Guest ID required");
-    const makeUrl = () => `${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}`;
+    const makeUrl = (isRetry = false, retryToken = "") =>
+      `${API_BASE_URL}/guests/${guestId}/id-card?_t=${Date.now()}${
+        isRetry && retryToken ? `&token=${encodeURIComponent(retryToken)}` : ""
+      }`;
 
     let res;
     try {
@@ -1120,33 +1123,52 @@ export const api = {
           : null,
     };
     const url = `${API_BASE_URL}/guests`;
+    let res = null;
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(cleanGuestData),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          created = sanitizeGuestRecord(json.data);
-        }
-      } else {
+      res = await fetchWithSessionRetry(
+        () => url,
+        (headers) => ({
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify(cleanGuestData),
+        })
+      );
+    } catch (networkErr) {
+      if (_idCardFile) {
+        console.error("❌ [createGuest] Network error creating guest with ID card:", networkErr);
+        throw new Error(
+          `Network error saving guest & ID card: ${networkErr?.message || networkErr}`,
+          { cause: networkErr }
+        );
+      }
+      console.warn("API createGuest network notice:", networkErr);
+    }
+
+    if (res) {
+      if (!res.ok) {
         const errInfo = await parseErrorResponse(res, "Failed to save guest record.");
         console.error("❌ [createGuest] Server error:", { url, ...errInfo });
         throw new Error(errInfo.message);
       }
-    } catch (e) {
-      if (_idCardFile || e?.message?.startsWith("Failed to save")) {
-        console.error("❌ [createGuest] Error creating guest:", e);
-        throw e;
+      const json = await res.json().catch(() => ({}));
+      if (!json.success || !json.data) {
+        const err = new Error(json.message || "Unexpected server response while creating guest.");
+        console.error("❌ [createGuest] Invalid response payload:", { url, json });
+        throw err;
       }
-      console.warn("API createGuest fetch notice:", e);
+      created = sanitizeGuestRecord(json.data);
     }
 
     if (created && _idCardFile) {
-      const withIdCard = await this.uploadGuestIdCard(created.id, _idCardFile);
-      if (withIdCard) created = withIdCard;
+      try {
+        const withIdCard = await this.uploadGuestIdCard(created.id, _idCardFile);
+        if (withIdCard) created = withIdCard;
+      } catch (uploadErr) {
+        await this.deleteGuest(created.id).catch((cleanupErr) =>
+          console.warn("Cleanup after failed ID card upload notice:", cleanupErr?.message)
+        );
+        throw uploadErr;
+      }
     }
 
     const list = getCachedGuests();
